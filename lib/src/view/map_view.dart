@@ -1400,6 +1400,11 @@ class _MapViewState extends State<MapView>
     final cancel = MapRequestSession();
     _styleCancel = cancel;
     setState(() => _vectorError = null);
+    // The previous pending load was cancelled above: its warm worker loses
+    // its owner here, so dispose it before the replacement takes the field
+    // (an adopted worker was already taken out of _warmHttp, making this a
+    // no-op for the success path).
+    _warmHttp?.dispose();
     final warm = _warmHttp =
         _tileTransport == null ? HttpIsolate() : null;
     try {

@@ -1170,10 +1170,12 @@ class TileManager with CacheTiles {
     centerCanvasY = height / 2;
     setCenterTile();
 
-    // Spawn the HTTP isolate when a URL builder is provided so that
-    // visible tile fetches and preloads use the persistent background
-    // isolate (TCP connection reuse). On web this is a no-op.
-    if (urlBuilder != null) {
+    // Spawn the HTTP isolate when this manager downloads through it so
+    // that visible tile fetches and preloads use the persistent background
+    // isolate (TCP connection reuse). An injected transport replaces the
+    // worker's downloads entirely — spawning it would contradict that and
+    // spend startup work the run never uses. On web this is a no-op.
+    if (urlBuilder != null && transport == null) {
       unawaited(_httpIsolate.spawn().catchError((Object _) {}));
     }
   }

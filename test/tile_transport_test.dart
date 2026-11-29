@@ -9,6 +9,8 @@ import 'package:fosm/src/api/map_load_state.dart'
 import 'package:fosm/src/api/tile.dart';
 import 'package:fosm/src/api/tile_manager.dart';
 import 'package:fosm/src/isolate/http_fetch.dart';
+import 'package:fosm/src/isolate/http_isolate.dart'
+    if (dart.library.io) 'package:fosm/src/isolate/http_isolate_native.dart';
 import 'package:fosm/src/isolate/tile_transport.dart';
 
 Future<void> _flush(WidgetTester tester, {int turns = 20}) async {
@@ -140,6 +142,57 @@ void main() {
         throwsA(isA<TileLoadException>()
             .having((e) => e.kind, 'kind', TileFailureKind.timeout)),
       );
+    });
+
+    testWidgets('an injected transport keeps the HTTP worker unspawned',
+        (tester) async {
+      final unspawned = HttpIsolate();
+      final manager = TileManager.init(
+        width: 512,
+        height: 512,
+        centerLatLng: const LatLng(latitude: 0, longitude: 0),
+        zoom: 12,
+        urlBuilder: (z, x, y) => 'https://tiles.example.org/$z/$x/$y.pbf',
+        decoder: (bytes, z, x, y) => Tile.decodeImage(bytes),
+        tilePadding: 0,
+        preloadAdjacentZoom: false,
+        transport: _transport(<String>[]),
+        httpIsolate: unspawned,
+      );
+      addTearDown(manager.dispose);
+      manager.calculate();
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await _flush(tester);
+
+      expect(unspawned.isReady, false,
+          reason: 'the transport replaces the worker entirely; spawning the '
+              'isolate would contradict that and spend startup work the run '
+              'never uses');
+    });
+
+    testWidgets('without a transport the worker still spawns', (tester) async {
+      final spawned = HttpIsolate();
+      final manager = TileManager.init(
+        width: 512,
+        height: 512,
+        centerLatLng: const LatLng(latitude: 0, longitude: 0),
+        zoom: 12,
+        urlBuilder: (z, x, y) => 'https://tiles.example.org/$z/$x/$y.pbf',
+        decoder: (bytes, z, x, y) => Tile.decodeImage(bytes),
+        tilePadding: 0,
+        preloadAdjacentZoom: false,
+        httpIsolate: spawned,
+      );
+      addTearDown(manager.dispose);
+      final deadline = DateTime.now().add(const Duration(seconds: 2));
+      while (!spawned.isReady && DateTime.now().isBefore(deadline)) {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      }
+      expect(spawned.isReady, true,
+          reason: 'the gate must not over-block: the worker spawns when it '
+              'is the download path');
     });
   });
 }
