@@ -12,6 +12,7 @@ import 'package:fosm/src/common/rendered_tile_cache.dart';
 import 'package:fosm/src/common/url_digest.dart';
 import 'package:fosm/src/common/tile_coverage.dart';
 import 'package:fosm/src/common/tile_work_scheduler.dart';
+import 'package:fosm/src/isolate/tile_transport.dart';
 import 'package:fosm/src/common/osm_transformation_utilities.dart';
 import 'package:fosm/src/common/utils.dart';
 import 'package:fosm/src/api/geo_point.dart';
@@ -33,6 +34,11 @@ import 'package:fosm/src/vector/render/vector_trace.dart'
 class _PendingFetch {
   final Completer<Uint8List> result = Completer<Uint8List>();
   late Timer timer;
+
+  /// The fetch's abort handle, when the transport takes one. Dispose
+  /// cancels it so an injected transport (whose downloads live outside
+  /// the manager's worker and network session) stops using bandwidth too.
+  HttpFetchHandle? handle;
 }
 
 /// Manages the visible tile grid, in-memory image cache, and network fetches.
@@ -876,6 +882,11 @@ class TileManager with CacheTiles {
   /// connections); this manager owns and disposes it either way.
   final HttpIsolate _httpIsolate;
 
+  /// Alternative tile transport replacing the worker's downloads
+  /// (`MapView(tileTransport:)`): HTTP/2-capable clients plug in from the
+  /// application for measurement runs. Null keeps the native worker.
+  final TileHttpTransport? transport;
+
   /// Builds a tile URL from coordinates. When set, network requests
   /// go through the HTTP isolate for TCP connection reuse. When null,
   /// falls back to the [_fetcher] function.
@@ -1137,6 +1148,7 @@ class TileManager with CacheTiles {
     Duration renderedCacheRetention = RenderedTileCache.defaultRetention,
     this.requestTimeout = TileLoadException.defaultRequestTimeout,
     HttpIsolate? httpIsolate,
+    this.transport,
   })  : _httpIsolate = httpIsolate ?? HttpIsolate(),
         _memoryCache = RenderedTileCache(
           maxBytes: maxRenderedCacheBytes,
@@ -1190,6 +1202,10 @@ class TileManager with CacheTiles {
     _networkCancel.cancel('Map disposed');
     for (final fetch in _pendingFetches.toList()) {
       fetch.timer.cancel();
+      // An injected transport aborts through its handle (the worker's
+      // sockets die with _httpIsolate.dispose above; Dio's with
+      // _networkCancel).
+      fetch.handle?.cancel();
       if (!fetch.result.isCompleted) {
         fetch.result.completeError(const TileLoadException(
             TileFailureKind.cancelled, 'Map request cancelled'));
@@ -3280,6 +3296,20 @@ class TileManager with CacheTiles {
     return result.bytes;
   }
 
+  /// Downloads [url] through an injected [TileHttpTransport]. Cancellation
+  /// and first-byte timing are the transport's contract (`tile_transport.dart`).
+  Future<Uint8List> _fetchThroughTransport(
+    String url,
+    TileHttpTransport transport,
+    HttpFetchHandle? handle,
+    void Function(Duration firstByte)? onFirstByte,
+  ) async {
+    final result = await transport.fetch(url,
+        requestTimeout: requestTimeout, handle: handle);
+    onFirstByte?.call(result.firstByte);
+    return result.bytes;
+  }
+
   /// Starts one network request. [handle] aborts it where the transport can
   /// (the HTTP worker and the Dio fetcher; a custom fetcher cannot).
   /// [onFirstByte] receives the response-header latency where it is measured
@@ -3293,7 +3323,14 @@ class TileManager with CacheTiles {
   }) {
     Future<Uint8List> fetch;
     try {
-      if ((_httpIsolate.isReady || _httpIsolate.isStarting) &&
+      final transport = this.transport;
+      if (transport != null && _urlBuilder != null) {
+        // An injected transport (e.g. HTTP/2 via Cronet) replaces the worker
+        // for tile downloads. It reports first-byte timing like the worker,
+        // so the lane budget keeps measuring the link.
+        fetch = _fetchThroughTransport(
+            _urlBuilder(z, x, y), transport, handle, onFirstByte);
+      } else if ((_httpIsolate.isReady || _httpIsolate.isStarting) &&
           _urlBuilder != null) {
         // Use persistent HTTP isolate (native) — reuses TCP connections. A
         // request that arrives while it is still spawning waits for it: the
@@ -3313,6 +3350,7 @@ class TileManager with CacheTiles {
       return Future.error(TileLoadException.from(error));
     }
     final pending = _PendingFetch();
+    pending.handle = handle;
     void release() {
       pending.timer.cancel();
       _pendingFetches.remove(pending);

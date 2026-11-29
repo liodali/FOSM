@@ -32,6 +32,7 @@ import 'package:fosm/src/isolate/http_isolate.dart'
     if (dart.library.io) 'package:fosm/src/isolate/http_isolate_native.dart'
     if (dart.library.js_interop) 'package:fosm/src/isolate/http_isolate.dart'
     show HttpIsolate;
+import 'package:fosm/src/isolate/tile_transport.dart';
 import 'package:fosm/src/vector/render/vector_tile_runtime.dart';
 import 'package:fosm/src/vector/render/vector_trace.dart';
 import 'package:fosm/src/vector/style/style_loader.dart';
@@ -859,6 +860,18 @@ class MapView extends StatefulWidget {
   /// `null` (default) disables the constraint.
   final LatLngBounds? cameraBounds;
 
+  /// Alternative tile transport replacing the native HTTP worker's tile
+  /// downloads for this map (`MapView(tileTransport:)`): HTTP/2-capable
+  /// clients (Cronet, NSURLSession) plug in from the application for
+  /// measurement runs. Null keeps the native worker. See
+  /// [TileHttpTransport] for the contract — it must report first-byte
+  /// timing and honor cancellation.
+  final TileHttpTransport? tileTransport;
+
+  /// Optional replacement for the default OSM tile fetcher. Used by raster
+  /// payloads and as the fallback when the vector worker is unavailable;
+  /// vector tile downloads normally go through the HTTP worker (or
+  /// [tileTransport] when set).
   final TileFetcher? tileFetcher;
 
   /// Controller for programmatic camera and marker control.
@@ -981,6 +994,7 @@ class MapView extends StatefulWidget {
     this.maxZoom = 19,
     this.cameraBounds,
     this.tileFetcher,
+    this.tileTransport,
     this.controller,
     this.locationController,
     this.showUserLocation = true,
@@ -1220,6 +1234,9 @@ class _MapViewState extends State<MapView>
   /// first wave of tiles skips the TCP/TLS setup (see [HttpIsolate.warmUp]).
   HttpIsolate? _warmHttp;
 
+  /// The injected transport for this run, if any (`widget.tileTransport`).
+  TileHttpTransport? get _tileTransport => widget.tileTransport;
+
   HttpIsolate? _takeWarmHttp() {
     final warm = _warmHttp;
     _warmHttp = null;
@@ -1383,15 +1400,22 @@ class _MapViewState extends State<MapView>
     final cancel = MapRequestSession();
     _styleCancel = cancel;
     setState(() => _vectorError = null);
-    _warmHttp?.dispose();
-    final warm = _warmHttp = HttpIsolate();
+    final warm = _warmHttp =
+        _tileTransport == null ? HttpIsolate() : null;
     try {
       final loaded = await loadVectorStyle(
         style,
         requestTimeout: widget.requestTimeout,
         requestSession: cancel,
         onSourceUrl: (url) {
-          if (identical(_warmHttp, warm)) unawaited(warm.warmUp(url));
+          final transport = _tileTransport;
+          if (transport != null) {
+            // An injected transport opens its own connection(s); the native
+            // worker stays out of this run entirely.
+            transport.warmUp?.call(url);
+          } else if (warm != null && identical(_warmHttp, warm)) {
+            unawaited(warm.warmUp(url));
+          }
         },
       );
       if (!mounted ||
@@ -1414,7 +1438,7 @@ class _MapViewState extends State<MapView>
       }
       _vectorError =
           TileLoadException.from(error, fallback: TileFailureKind.style);
-      if (identical(_warmHttp, warm)) {
+      if (warm != null && identical(_warmHttp, warm)) {
         warm.dispose();
         _warmHttp = null;
       }
@@ -1734,10 +1758,12 @@ class _MapViewState extends State<MapView>
       cameraZoom: widget.fractionalZoom
           ?.clamp(widget.minZoom.toDouble(), widget.maxZoom.toDouble()),
       fetcher: runtime?.fetcher ?? widget.tileFetcher,
+      transport: _tileTransport,
       decoder: runtime?.decoder,
       workScheduler: _tileWorkScheduler,
       urlBuilder: runtime?.urlBuilder,
-      httpIsolate: runtime == null ? null : _takeWarmHttp(),
+      httpIsolate:
+          _tileTransport != null ? null : (runtime == null ? null : _takeWarmHttp()),
       resourceKeyBuilder: runtime?.resourceKeyBuilder,
       cacheNamespace: runtime?.namespace ?? '',
       // Vector decodes are expensive (MVT parse + style passes + toImage),
