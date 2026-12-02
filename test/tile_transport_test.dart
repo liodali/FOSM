@@ -8,7 +8,6 @@ import 'package:fosm/src/api/map_load_state.dart'
     show TileFailureKind, TileLoadException;
 import 'package:fosm/src/api/tile.dart';
 import 'package:fosm/src/api/tile_manager.dart';
-import 'package:fosm/src/isolate/http_fetch.dart';
 import 'package:fosm/src/isolate/http_isolate.dart'
     if (dart.library.io) 'package:fosm/src/isolate/http_isolate_native.dart';
 import 'package:fosm/src/isolate/tile_transport.dart';
@@ -69,7 +68,7 @@ void main() {
       expect(urls.first, contains('tiles.example.org'),
           reason: 'tile downloads go through the injected transport');
       expect(manager.visibleTileCount, greaterThan(0));
-      expect(manager.loadState?.failedTiles, 0);
+      expect(manager.loadState.failedTiles, 0);
     });
 
     testWidgets('first-byte timing reaches the lane budget', (tester) async {
