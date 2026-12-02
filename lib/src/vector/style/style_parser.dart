@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'map_style.dart';
+import 'package:fosm/src/vector/style/map_style.dart';
 
 /// Parses a MapLibre style JSON document. Tolerant by design: unknown
 /// properties are ignored, missing ones fall back to spec defaults, and a
@@ -58,8 +58,9 @@ StyleSource? _parseSource(String name, Map json) {
     minZoom: json['minzoom'] is num ? (json['minzoom'] as num).toInt() : null,
     maxZoom: json['maxzoom'] is num ? (json['maxzoom'] as num).toInt() : null,
     tileSize: json['tileSize'] is num ? (json['tileSize'] as num).toInt() : 256,
-    attribution:
-        json['attribution'] is String ? json['attribution'] as String : null,
+    attribution: json['attribution'] is String
+        ? json['attribution'] as String
+        : null,
   );
 }
 
@@ -81,11 +82,13 @@ StyleLayer? _parseLayer(Map json) {
       _ => StyleLayerType.unknown,
     },
     source: json['source'] is String ? json['source'] as String : null,
-    sourceLayer:
-        json['source-layer'] is String ? json['source-layer'] as String : null,
+    sourceLayer: json['source-layer'] is String
+        ? json['source-layer'] as String
+        : null,
     minZoom: json['minzoom'] is num ? (json['minzoom'] as num).toDouble() : 0.0,
-    maxZoom:
-        json['maxzoom'] is num ? (json['maxzoom'] as num).toDouble() : 24.0,
+    maxZoom: json['maxzoom'] is num
+        ? (json['maxzoom'] as num).toDouble()
+        : 24.0,
     filter: json['filter'],
     layout: json['layout'] is Map
         ? Map<String, dynamic>.from(json['layout'] as Map)

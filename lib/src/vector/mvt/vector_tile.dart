@@ -1,10 +1,21 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'protobuf_reader.dart';
+import 'package:fosm/src/vector/mvt/protobuf_reader.dart';
 
 /// Geometry kinds defined by the Mapbox Vector Tile spec.
-enum MvtGeomType { unknown, point, lineString, polygon }
+enum MvtGeomType {
+  unknown(null),
+  point('Point'),
+  lineString('LineString'),
+  polygon('Polygon');
+
+  const MvtGeomType(this.styleName);
+
+  /// The style spec's name for this type, as `["geometry-type"]` returns
+  /// it; `null` for [unknown].
+  final String? styleName;
+}
 
 /// A fully decoded Mapbox Vector Tile.
 ///
@@ -17,9 +28,9 @@ class DecodedVectorTile {
   final Map<String, DecodedLayer> _layersByName;
 
   DecodedVectorTile(this.layers)
-      : _layersByName = {
-          for (final layer in layers) layer.name: layer,
-        };
+    : _layersByName = {
+        for (final layer in layers) layer.name: layer,
+      };
 
   /// Finds a layer by its MVT `source-layer` name in constant time.
   DecodedLayer? layerByName(String name) => _layersByName[name];
@@ -170,10 +181,12 @@ Future<DecodedVectorTile> decodeVectorTileAsync(
     if (fieldNumber == 3 && wireType == 2) {
       final layerBytes = reader.readBytes();
       if (_shouldDecodeLayer(layerBytes, sourceLayers)) {
-        layers.add(await _decodeLayerAsync(
-          ProtobufReader(layerBytes),
-          budget,
-        ));
+        layers.add(
+          await _decodeLayerAsync(
+            ProtobufReader(layerBytes),
+            budget,
+          ),
+        );
       }
       await budget.maybeYield();
     } else {
@@ -266,12 +279,14 @@ DecodedLayer _decodeLayer(ProtobufReader reader) {
         properties[keys[keyIndex]] = values[valueIndex];
       }
     }
-    decoded.add(DecodedFeature(
-      id: raw.id,
-      geomType: raw.geomType,
-      properties: properties,
-      geometry: _decodeGeometry(raw.geometry, raw.geomType),
-    ));
+    decoded.add(
+      DecodedFeature(
+        id: raw.id,
+        geomType: raw.geomType,
+        properties: properties,
+        geometry: _decodeGeometry(raw.geometry, raw.geomType),
+      ),
+    );
   }
 
   return DecodedLayer(name: name, extent: extent, features: decoded);
@@ -332,16 +347,18 @@ Future<DecodedLayer> _decodeLayerAsync(
         await budget.maybeYield();
       }
     }
-    decoded.add(DecodedFeature(
-      id: raw.id,
-      geomType: raw.geomType,
-      properties: properties,
-      geometry: await _decodeGeometryAsync(
-        raw.geometry,
-        raw.geomType,
-        budget,
+    decoded.add(
+      DecodedFeature(
+        id: raw.id,
+        geomType: raw.geomType,
+        properties: properties,
+        geometry: await _decodeGeometryAsync(
+          raw.geometry,
+          raw.geomType,
+          budget,
+        ),
       ),
-    ));
+    );
 
     await budget.maybeYield();
   }
@@ -507,8 +524,11 @@ Object? _decodeValue(ProtobufReader reader) {
 ///
 /// Commands are `(id | count << 3)` varints followed by zigzag-encoded
 /// deltas: id 1 = MoveTo, 2 = LineTo, 7 = ClosePath.
-List<Float32List> _decodeGeometry(List<int> commands, MvtGeomType type,
-    {void Function()? check}) {
+List<Float32List> _decodeGeometry(
+  List<int> commands,
+  MvtGeomType type, {
+  void Function()? check,
+}) {
   if (commands.isEmpty) return const [];
 
   final parts = <Float32List>[];

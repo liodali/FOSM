@@ -56,7 +56,13 @@ int? _hexNibble(String char) {
 }
 
 int? _hexPair(
-    String r1, String r2, String g1, String g2, String b1, String b2) {
+  String r1,
+  String r2,
+  String g1,
+  String g2,
+  String b1,
+  String b2,
+) {
   final r = _hexByte(r1 + r2);
   final g = _hexByte(g1 + g2);
   final b = _hexByte(b1 + b2);

@@ -126,9 +126,8 @@ class LabelOverlay {
   /// Memoised font sizes of one tile's prepared labels (test hook).
   @visibleForTesting
   List<double> debugPreparedFontSizes(int zoom, int x, int y) => [
-        for (final label in _prepared['$zoom/$x/$y'] ?? const [])
-          label.fontSize,
-      ];
+    for (final label in _prepared['$zoom/$x/$y'] ?? const []) label.fontSize,
+  ];
 
   /// Forces the next [prepare] call to throw, to test lifecycle cleanup.
   @visibleForTesting
@@ -204,9 +203,11 @@ class LabelOverlay {
       final parsed = runtime.parsedTileFor(z, x, y);
       if (parsed == null) continue;
 
-      final originX = leftColumnTilesCanvasX +
+      final originX =
+          leftColumnTilesCanvasX +
           (tile.lngIndex - leftColumnTilesLngIndex) * 256.0 * tileScale;
-      final originY = topRowTilesCanvasY +
+      final originY =
+          topRowTilesCanvasY +
           (tile.latIndex - topRowTilesLatIndex) * 256.0 * tileScale;
       // Skip tiles fully off-canvas (padding ring included).
       if (originX <= -256 * tileScale ||
@@ -254,11 +255,13 @@ class LabelOverlay {
         if (label.icon != null && sprite != null) {
           final iconRect = sprite.rectFor(label.icon!);
           if (iconRect != null) {
-            rect = rect.expandToInclude(ui.Rect.fromCenter(
-              center: anchor,
-              width: iconRect.width * label.iconSize + 4,
-              height: iconRect.height * label.iconSize + 4,
-            ));
+            rect = rect.expandToInclude(
+              ui.Rect.fromCenter(
+                center: anchor,
+                width: iconRect.width * label.iconSize + 4,
+                height: iconRect.height * label.iconSize + 4,
+              ),
+            );
           }
         }
         if (textPainter != null) {
@@ -285,11 +288,15 @@ class LabelOverlay {
           }
           if (haloPainter != null) {
             haloPainter.paint(
-                canvas, origin + _textOffsetFor(label, haloPainter));
+              canvas,
+              origin + _textOffsetFor(label, haloPainter),
+            );
           }
           if (textPainter != null) {
             textPainter.paint(
-                canvas, origin + _textOffsetFor(label, textPainter));
+              canvas,
+              origin + _textOffsetFor(label, textPainter),
+            );
           }
           canvas.restore();
         } else {
@@ -298,11 +305,15 @@ class LabelOverlay {
           }
           if (haloPainter != null) {
             haloPainter.paint(
-                canvas, anchor + _textOffsetFor(label, haloPainter));
+              canvas,
+              anchor + _textOffsetFor(label, haloPainter),
+            );
           }
           if (textPainter != null) {
             textPainter.paint(
-                canvas, anchor + _textOffsetFor(label, textPainter));
+              canvas,
+              anchor + _textOffsetFor(label, textPainter),
+            );
           }
         }
         drawn++;
@@ -545,6 +556,7 @@ class LabelOverlay {
     final ctx = EvaluationContext(
       zoom: style.zoom.toDouble(),
       properties: feature.properties,
+      geometryType: feature.geomType.styleName,
     );
     if (!style.filter(ctx)) return;
 
@@ -581,23 +593,25 @@ class LabelOverlay {
     } else {
       // Point label: place at the first coordinate.
       final first = feature.geometry.first;
-      labels.add(_PreparedLabel(
-        text: text,
-        icon: icon,
-        dedupeKey:
-            '${style.layer.id}:${feature.id > 0 ? feature.id : text ?? icon}',
-        localX: transform.x(first[0]),
-        localY: transform.y(first[1]),
-        fontSize: fontSize,
-        color: color,
-        haloColor: haloColor,
-        haloWidth: haloWidth,
-        letterSpacing: letterSpacing,
-        anchor: anchor,
-        offsetDx: offsetDx,
-        offsetDy: offsetDy,
-        iconSize: iconSize,
-      ));
+      labels.add(
+        _PreparedLabel(
+          text: text,
+          icon: icon,
+          dedupeKey:
+              '${style.layer.id}:${feature.id > 0 ? feature.id : text ?? icon}',
+          localX: transform.x(first[0]),
+          localY: transform.y(first[1]),
+          fontSize: fontSize,
+          color: color,
+          haloColor: haloColor,
+          haloWidth: haloWidth,
+          letterSpacing: letterSpacing,
+          anchor: anchor,
+          offsetDx: offsetDx,
+          offsetDy: offsetDy,
+          iconSize: iconSize,
+        ),
+      );
     }
   }
 
@@ -614,7 +628,9 @@ class LabelOverlay {
   /// Replaces `{property}` tokens in a template string with feature values.
   /// e.g. `"{maki}-11"` with `maki: "park"` → `"park-11"`.
   static String? _interpolateTemplate(
-      String template, Map<String, dynamic>? props) {
+    String template,
+    Map<String, dynamic>? props,
+  ) {
     if (props == null) return null;
     final result = template.replaceAllMapped(
       RegExp(r'\{([^}]+)\}'),
@@ -678,9 +694,11 @@ class LabelOverlay {
 
         final t = ((nextDist - segStart) / segLen).clamp(0.0, 1.0);
         final pi = segIdx * 2;
-        final px = transform.x(part[pi]) +
+        final px =
+            transform.x(part[pi]) +
             t * (transform.x(part[pi + 2]) - transform.x(part[pi]));
-        final py = transform.y(part[pi + 1]) +
+        final py =
+            transform.y(part[pi + 1]) +
             t * (transform.y(part[pi + 3]) - transform.y(part[pi + 1]));
 
         // Direction angle from the segment.
@@ -691,24 +709,26 @@ class LabelOverlay {
         if (angle > math.pi / 2) angle -= math.pi;
         if (angle < -math.pi / 2) angle += math.pi;
 
-        labels.add(_PreparedLabel(
-          text: text,
-          icon: icon,
-          dedupeKey:
-              '$layerId:${feature.id > 0 ? feature.id : text ?? icon}:$partIdx:$nextDist',
-          localX: px,
-          localY: py,
-          fontSize: fontSize,
-          color: color,
-          haloColor: haloColor,
-          haloWidth: haloWidth,
-          letterSpacing: letterSpacing,
-          anchor: 'center',
-          offsetDx: 0,
-          offsetDy: 0,
-          iconSize: iconSize,
-          angle: angle,
-        ));
+        labels.add(
+          _PreparedLabel(
+            text: text,
+            icon: icon,
+            dedupeKey:
+                '$layerId:${feature.id > 0 ? feature.id : text ?? icon}:$partIdx:$nextDist',
+            localX: px,
+            localY: py,
+            fontSize: fontSize,
+            color: color,
+            haloColor: haloColor,
+            haloWidth: haloWidth,
+            letterSpacing: letterSpacing,
+            anchor: 'center',
+            offsetDx: 0,
+            offsetDy: 0,
+            iconSize: iconSize,
+            angle: angle,
+          ),
+        );
 
         nextDist += _lineLabelSpacing;
       }
@@ -763,10 +783,10 @@ class _SymbolLayerStyle {
   late final List<CachedExpression> _offsets;
 
   _SymbolLayerStyle(this.layer, this.zoom)
-      : visible =
-            layer.isVisible && zoom >= layer.minZoom && zoom <= layer.maxZoom,
-        isLine = _evaluateIsLine(layer.layout['symbol-placement'], zoom),
-        filter = compileFilter(layer.filter) {
+    : visible =
+          layer.isVisible && zoom >= layer.minZoom && zoom <= layer.maxZoom,
+      isLine = _evaluateIsLine(layer.layout['symbol-placement'], zoom),
+      filter = compileFilter(layer.filter) {
     _textField = CachedExpression(layer.layout['text-field']);
     _textTransform = CachedExpression(layer.layout['text-transform']);
     _icon = CachedExpression(layer.layout['icon-image']);
@@ -803,8 +823,9 @@ class _SymbolLayerStyle {
     final raw = layer.layout['text-field'];
     if (raw == null) return null;
     // Legacy shorthand: a bare string names a property.
-    final value =
-        raw is String ? (ctx.properties?[raw]) : _textField.evaluate(ctx);
+    final value = raw is String
+        ? (ctx.properties?[raw])
+        : _textField.evaluate(ctx);
     if (value == null) return null;
     var text = stringifyStyleValue(value);
     switch (_textTransform.string(ctx)) {
@@ -891,12 +912,12 @@ class _PreparedLabel {
   TextPainter painter() => _textPainter ??= _build(foreground: null);
 
   TextPainter haloPainter() => _haloPainter ??= _build(
-        foreground: ui.Paint()
-          ..style = ui.PaintingStyle.stroke
-          ..strokeWidth = 2 * haloWidth
-          ..strokeJoin = ui.StrokeJoin.round
-          ..color = haloColor ?? const ui.Color(0xFFFFFFFF),
-      );
+    foreground: ui.Paint()
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 2 * haloWidth
+      ..strokeJoin = ui.StrokeJoin.round
+      ..color = haloColor ?? const ui.Color(0xFFFFFFFF),
+  );
 
   TextPainter _build({ui.Paint? foreground}) {
     final painter = TextPainter(

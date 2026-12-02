@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import '../../api/tile_source.dart' show downloadTileBytes, MapRequestSession;
-import '../../api/tile.dart' show Tile;
-import '../../api/map_load_state.dart';
+import 'package:fosm/src/api/tile_source.dart'
+    show downloadTileBytes, MapRequestSession;
+import 'package:fosm/src/api/tile.dart' show Tile;
+import 'package:fosm/src/api/map_load_state.dart';
 
 /// A loaded style sprite sheet: one PNG atlas plus the JSON metadata that
 /// names each icon's rectangle.
@@ -23,20 +24,33 @@ class SpriteAtlas {
     MapRequestSession? requestSession,
   }) {
     final suffix = pixelRatio >= 2 ? '@2x' : '';
-    return _load('$baseUrl$suffix', pixelRatio >= 2 ? 2.0 : 1.0, requestTimeout,
-            requestSession)
-        .catchError((_) => null);
+    return _load(
+      '$baseUrl$suffix',
+      pixelRatio >= 2 ? 2.0 : 1.0,
+      requestTimeout,
+      requestSession,
+    ).catchError((_) => null);
   }
 
-  static Future<SpriteAtlas?> _load(String base, double scale, Duration timeout,
-      MapRequestSession? cancel) async {
-    final jsonBytes = await downloadTileBytes('$base.json',
-        requestTimeout: timeout, requestSession: cancel);
+  static Future<SpriteAtlas?> _load(
+    String base,
+    double scale,
+    Duration timeout,
+    MapRequestSession? cancel,
+  ) async {
+    final jsonBytes = await downloadTileBytes(
+      '$base.json',
+      requestTimeout: timeout,
+      requestSession: cancel,
+    );
     final metadata = jsonDecode(utf8.decode(jsonBytes));
     if (metadata is! Map) return null;
 
-    final imageBytes = await downloadTileBytes('$base.png',
-        requestTimeout: timeout, requestSession: cancel);
+    final imageBytes = await downloadTileBytes(
+      '$base.png',
+      requestTimeout: timeout,
+      requestSession: cancel,
+    );
     final image = await Tile.decodeImage(imageBytes);
 
     final icons = <String, ui.Rect>{};

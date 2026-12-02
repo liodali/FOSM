@@ -1,16 +1,33 @@
 import 'dart:math' as math;
 import 'dart:ui' show Color;
 
-import 'css_color.dart';
+import 'package:fosm/src/vector/style/css_color.dart';
 
 /// Evaluation context for style expressions: the current zoom plus (for
-/// data-driven expressions) the feature's property map.
+/// data-driven expressions) the feature's property map and geometry type.
 class EvaluationContext {
   final double zoom;
   final Map<String, dynamic>? properties;
 
-  const EvaluationContext({required this.zoom, this.properties});
+  /// The feature's style-spec geometry type (`"Point"`, `"LineString"` or
+  /// `"Polygon"`), read by `["geometry-type"]` and legacy `"$type"`
+  /// filters. `null` outside a feature.
+  final String? geometryType;
+
+  const EvaluationContext({
+    required this.zoom,
+    this.properties,
+    this.geometryType,
+  });
 }
+
+/// The `"$type"` key legacy filters use to test the geometry type.
+const String _legacyTypeKey = r'$type';
+
+/// Reads a legacy filter's bare key: a property, or the geometry type
+/// for `"$type"`.
+Object? _legacyValue(String key, EvaluationContext ctx) =>
+    key == _legacyTypeKey ? ctx.geometryType : ctx.properties?[key];
 
 /// Operators fosm understands. Anything else evaluates to `null` so paint
 /// code can fall back to the style spec default — an unsupported operator
@@ -19,6 +36,7 @@ const Set<String> _operators = {
   'zoom',
   'get',
   'has',
+  'geometry-type',
   'at',
   'length',
   '==',
@@ -54,14 +72,14 @@ bool isExpression(dynamic value) {
   return first is String && _operators.contains(first);
 }
 
-/// Whether [expr] reads feature properties (`get`/`has`) anywhere, i.e.
+/// Whether [expr] reads the feature (`get`/`has`/`geometry-type`), i.e.
 /// must be re-evaluated per feature instead of cached per layer.
 bool dependsOnProperties(dynamic expr) {
   if (expr is! List || expr.isEmpty) return false;
   final op = expr.first;
   if (op is String) {
     if (op == 'literal') return false;
-    if (op == 'get' || op == 'has') return true;
+    if (op == 'get' || op == 'has' || op == 'geometry-type') return true;
   }
   for (final arg in expr.skip(1)) {
     if (dependsOnProperties(arg)) return true;
@@ -91,8 +109,8 @@ class CachedExpression {
   dynamic _staticValue;
 
   CachedExpression(dynamic expr)
-      : _expr = expr,
-        propertyDependent = dependsOnProperties(expr);
+    : _expr = expr,
+      propertyDependent = dependsOnProperties(expr);
 
   /// The raw style value; `null` when the style omits the property.
   dynamic get expr => _expr;
@@ -157,6 +175,9 @@ dynamic evaluateExpression(dynamic expr, EvaluationContext ctx) {
       if (args.isEmpty) return null;
       final key = args.first;
       return (key is String) ? (ctx.properties?[key]) : null;
+
+    case 'geometry-type':
+      return ctx.geometryType;
 
     case 'has':
       if (args.isEmpty || args.first is! String) return false;
@@ -405,7 +426,7 @@ bool matchesFilter(dynamic filter, EvaluationContext ctx) {
       // Legacy filters name the property as a bare string; expression
       // filters wrap it in ["get", …].
       final left = (args[0] is String && !isExpression(args[0]))
-          ? (ctx.properties?[args[0] as String])
+          ? _legacyValue(args[0] as String, ctx)
           : evaluateExpression(args[0], ctx);
       final right = evaluateExpression(args[1], ctx);
       switch (op) {
@@ -420,13 +441,13 @@ bool matchesFilter(dynamic filter, EvaluationContext ctx) {
     case 'in':
       if (args.isEmpty) return false;
       final value = (args[0] is String && !isExpression(args[0]))
-          ? (ctx.properties?[args[0] as String])
+          ? _legacyValue(args[0] as String, ctx)
           : evaluateExpression(args[0], ctx);
       return args.skip(1).any((c) => _looseEquals(c, value));
     case '!in':
       if (args.isEmpty) return true;
       final value = (args[0] is String && !isExpression(args[0]))
-          ? (ctx.properties?[args[0] as String])
+          ? _legacyValue(args[0] as String, ctx)
           : evaluateExpression(args[0], ctx);
       return !args.skip(1).any((c) => _looseEquals(c, value));
 
@@ -567,6 +588,7 @@ dynamic Function(EvaluationContext) _compileFilterOperand(
   bool legacyKey = true,
 }) {
   if (legacyKey && operand is String && !isExpression(operand)) {
+    if (operand == _legacyTypeKey) return (ctx) => ctx.geometryType;
     return (ctx) => ctx.properties?[operand];
   }
   return (ctx) => evaluateExpression(operand, ctx);
@@ -592,8 +614,11 @@ double evaluateNumExpr(
   return v.clamp(min, max);
 }
 
-bool evaluateBoolExpr(dynamic expr, EvaluationContext ctx,
-    {required bool fallback}) {
+bool evaluateBoolExpr(
+  dynamic expr,
+  EvaluationContext ctx, {
+  required bool fallback,
+}) {
   if (expr == null) return fallback;
   return _truthy(evaluateExpression(expr, ctx));
 }
