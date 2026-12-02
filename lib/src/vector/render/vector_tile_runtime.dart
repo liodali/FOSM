@@ -40,7 +40,7 @@ class ParsedVectorTile {
   final int estimatedBytes;
 
   ParsedVectorTile({required this.decoded, required this.srcZ})
-      : estimatedBytes = decoded.estimatedBytes;
+    : estimatedBytes = decoded.estimatedBytes;
 }
 
 /// Owns everything stateful for rendering one vector style: parsed-tile
@@ -64,8 +64,10 @@ class VectorTileRuntime {
   /// docs/performance/vector-render-improvement/zoom-softness-diagnostic.md)
   /// — at 4× pixel memory and `toImage` cost. The static stays mutable for
   /// tests and the benchmark harness.
-  static const int resolutionByDefine =
-      int.fromEnvironment('fosm.vectorTileResolution', defaultValue: 512);
+  static const int resolutionByDefine = int.fromEnvironment(
+    'fosm.vectorTileResolution',
+    defaultValue: 512,
+  );
   static int resolution = resolutionByDefine;
 
   /// Span-log identity of this runtime instance (`r3`): runtime #3.
@@ -111,8 +113,10 @@ class VectorTileRuntime {
       // "worker unavailable" and fall back to one-shot compute — so a
       // failure with no decode in flight cannot become an unhandled
       // async error.
-      _mvtSpawn =
-          _mvtIsolate.spawn().then<void>((_) {}, onError: (Object _) {});
+      _mvtSpawn = _mvtIsolate.spawn().then<void>(
+        (_) {},
+        onError: (Object _) {},
+      );
     }
   }
 
@@ -321,9 +325,9 @@ class VectorTileRuntime {
   /// disk hit never reaches it either. Over-zoom siblings and wrapped-X
   /// duplicates share one download through [_fetchShared].
   TileFetcher get fetcher => (z, x, y) {
-        final source = vectorSource;
-        return _fetchShared(source.urlFor(z, x, y));
-      };
+    final source = vectorSource;
+    return _fetchShared(source.urlFor(z, x, y));
+  };
 
   /// URL builder for [TileManager]'s HTTP isolate. Builds the vector
   /// tile URL with over-zoom applied.
@@ -334,27 +338,34 @@ class VectorTileRuntime {
   /// resolved (over-zoomed, wrapped) coordinate. This keeps persistent keys
   /// opaque — no URL, query string, or token is ever stored.
   TileResourceKeyBuilder get resourceKeyBuilder => (z, x, y) {
-        final coord = vectorSource.resolve(z, x, y);
-        return '${vectorSource.name}/${coord.z}/${coord.x}/${coord.y}';
-      };
+    final coord = vectorSource.resolve(z, x, y);
+    return '${vectorSource.name}/${coord.z}/${coord.x}/${coord.y}';
+  };
 
   /// Tile decoder for [TileManager]: parses MVT bytes, caches the parsed
   /// source tile, and rasterizes the logical 256px tile image. Jobs pass
   /// through a demand-aware concurrency gate to keep frames responsive.
-  TileDecoder get decoder => (bytes, z, x, y) =>
-      _gated(z, x, y, (attempt) => _decodeAndRender(bytes, z, x, y, attempt));
+  TileDecoder get decoder =>
+      (bytes, z, x, y) => _gated(
+        z,
+        x,
+        y,
+        (attempt) => _decodeAndRender(bytes, z, x, y, attempt),
+      );
 
   /// Decoder variant for idle-time speculative preparation (plan 06):
   /// the identical decode pipeline, minus label preparation — an
   /// offscreen tile's labels would be discarded by the relevance-gated
   /// label pump anyway, so preparing them is pure waste. Promotion of the
   /// pre-rendered image arranges preparation via [ensureLabelsPrepared].
-  TileDecoder get speculativeDecoder => (bytes, z, x, y) => _gated(
-      z,
-      x,
-      y,
-      (attempt) =>
-          _decodeAndRender(bytes, z, x, y, attempt, speculative: true));
+  TileDecoder get speculativeDecoder =>
+      (bytes, z, x, y) => _gated(
+        z,
+        x,
+        y,
+        (attempt) =>
+            _decodeAndRender(bytes, z, x, y, attempt, speculative: true),
+      );
 
   /// Arranges label preparation for a tile whose image was served from
   /// the rendered cache (the promotion path for pre-rendered speculative
@@ -385,15 +396,27 @@ class VectorTileRuntime {
   }
 
   Future<void> _ensureLabelsParsed(
-      int z, int x, int y, String key, Uint8List bytes) async {
+    int z,
+    int x,
+    int y,
+    String key,
+    Uint8List bytes,
+  ) async {
     var recovered = false;
     try {
       final coord = vectorSource.resolve(z, x, y);
       // The shared source-parse path: repeat promotions and over-zoom
       // siblings join one in-flight parse instead of re-reading and
       // re-decoding the same payload per key.
-      await _parseAndStoreDedup(bytes, coord, z, x, y,
-          attempt: '$traceId.promote.${_attemptSequence++}', tile: key);
+      await _parseAndStoreDedup(
+        bytes,
+        coord,
+        z,
+        x,
+        y,
+        attempt: '$traceId.promote.${_attemptSequence++}',
+        tile: key,
+      );
       recovered = !_disposed;
     } catch (_) {
       // Payload unreadable or stale: labels return on the tile's next
@@ -407,7 +430,11 @@ class VectorTileRuntime {
   }
 
   Future<T> _gated<T>(
-      int z, int x, int y, Future<T> Function(String attempt) job) async {
+    int z,
+    int x,
+    int y,
+    Future<T> Function(String attempt) job,
+  ) async {
     // The attempt id is assigned at gate entry — before queueing — so the
     // queueWait span and every later stage of this rendering attempt
     // share one id even when the tile scrolled away mid-queue.
@@ -438,8 +465,12 @@ class VectorTileRuntime {
     // queue, not work; kind `async` — never sum as CPU.
     if (VectorSpanLog.enabled) {
       VectorSpanLog.record(
-          'queueWait', tile, queuedAt, VectorSpanLog.nowUs() - queuedAt,
-          attempt: attempt);
+        'queueWait',
+        tile,
+        queuedAt,
+        VectorSpanLog.nowUs() - queuedAt,
+        attempt: attempt,
+      );
     }
     if (debugDecodeOrder.length > 4096) debugDecodeOrder.clear();
     debugDecodeOrder.add(tile);
@@ -545,8 +576,9 @@ class VectorTileRuntime {
         return stale;
       });
       if (_labelQueue.isEmpty) return;
-      _labelQueue
-          .sort((a, b) => _labelPriority(b).compareTo(_labelPriority(a)));
+      _labelQueue.sort(
+        (a, b) => _labelPriority(b).compareTo(_labelPriority(a)),
+      );
       _activeLabelPrep = true;
       unawaited(_runLabelPrep(_labelQueue.removeAt(0)));
     });
@@ -560,7 +592,8 @@ class VectorTileRuntime {
   Future<void> _runLabelPrep(_LabelJob job) async {
     try {
       await workScheduler?.checkpoint(
-          isRelevant: () => _isRelevant(job.z, job.x, job.y));
+        isRelevant: () => _isRelevant(job.z, job.x, job.y),
+      );
       await labelOverlay.prepare(
         job.z,
         job.x,
@@ -572,8 +605,9 @@ class VectorTileRuntime {
             : Duration.zero,
         yieldControl: workScheduler == null
             ? null
-            : () => workScheduler!
-                .checkpoint(isRelevant: () => _isRelevant(job.z, job.x, job.y)),
+            : () => workScheduler!.checkpoint(
+                isRelevant: () => _isRelevant(job.z, job.x, job.y),
+              ),
       );
       if (_isRelevant(job.z, job.x, job.y)) {
         _labelsNotifier.notifyLabelsUpdated();
@@ -592,12 +626,24 @@ class VectorTileRuntime {
   /// [TileDecodeAborted], which [TileManager] treats as a stale (non-failing)
   /// outcome so bytes are retained for a later pan.
   Future<ui.Image> _decodeAndRender(
-      Uint8List bytes, int z, int x, int y, String attempt,
-      {bool speculative = false}) async {
+    Uint8List bytes,
+    int z,
+    int x,
+    int y,
+    String attempt, {
+    bool speculative = false,
+  }) async {
     final tile = '$z/$x/$y';
     try {
-      final image = await _decodeAndRenderInner(bytes, z, x, y, attempt, tile,
-          speculative: speculative);
+      final image = await _decodeAndRenderInner(
+        bytes,
+        z,
+        x,
+        y,
+        attempt,
+        tile,
+        speculative: speculative,
+      );
       // Note the attempt so the tile manager's `publish` marker (which
       // runs after this future resolves, across the decoder API) can
       // carry the identity of the decode whose image is being placed.
@@ -631,14 +677,23 @@ class VectorTileRuntime {
       final sourceTile = '$coord';
       final ParsedVectorTile parsed;
       try {
-        parsed = _parsedTileFor(coord) ??
+        parsed =
+            _parsedTileFor(coord) ??
             await VectorTrace.async(
-                'parseWait',
-                () => _parseAndStoreDedup(bytes, coord, z, x, y,
-                    attempt: attempt, tile: tile),
-                tile: tile,
+              'parseWait',
+              () => _parseAndStoreDedup(
+                bytes,
+                coord,
+                z,
+                x,
+                y,
                 attempt: attempt,
-                source: sourceTile);
+                tile: tile,
+              ),
+              tile: tile,
+              attempt: attempt,
+              source: sourceTile,
+            );
       } on TileDecodeAborted {
         rethrow;
       } on VectorTileCancelled {
@@ -650,8 +705,12 @@ class VectorTileRuntime {
         // The protobuf payload itself could not be parsed. Report it as a
         // corrupt payload so the caller invalidates and refetchs instead of
         // retrying the same bytes forever.
-        VectorSpanLog.mark('payloadInvalid',
-            tile: tile, attempt: attempt, source: sourceTile);
+        VectorSpanLog.mark(
+          'payloadInvalid',
+          tile: tile,
+          attempt: attempt,
+          source: sourceTile,
+        );
         throw TilePayloadException('$error');
       }
 
@@ -667,11 +726,13 @@ class VectorTileRuntime {
       // layers at this zoom. Liberty has one raster layer (natural
       // earth relief) that's only visible at very low zooms — skip
       // the entire loop for the common case.
-      final hasVisibleRaster = loaded.style.layers.any((l) =>
-          l.type == StyleLayerType.raster &&
-          l.isVisible &&
-          z >= l.minZoom &&
-          z <= l.maxZoom);
+      final hasVisibleRaster = loaded.style.layers.any(
+        (l) =>
+            l.type == StyleLayerType.raster &&
+            l.isVisible &&
+            z >= l.minZoom &&
+            z <= l.maxZoom,
+      );
 
       final rasterImages = <String, ui.Image>{};
       final rasterCoords = <String, TileCoord>{};
@@ -705,34 +766,35 @@ class VectorTileRuntime {
 
       // Use the time-budgeted renderer. It cooperatively yields between
       // layers, features, and large geometry batches on every platform.
-      final imageSize =
-          adaptiveResolution && motionActive && !speculative
-              ? 128
-              : resolution;
+      final imageSize = adaptiveResolution && motionActive && !speculative
+          ? 128
+          : resolution;
       final picture = await VectorTrace.async(
-          'record',
-          () => VectorTileRenderer(loaded).renderAsync(
-                decoded: parsed.decoded,
-                srcZ: parsed.srcZ,
-                z: z,
-                x: x,
-                y: y,
-                rasterTiles: rasterImages,
-                rasterCoords: rasterCoords,
-                isRelevant: () => _isRelevant(z, x, y),
-                yieldBudget: workScheduler == null
-                    ? VectorTileRenderer.defaultYieldBudget
-                    : Duration.zero,
-                yieldControl: workScheduler == null
-                    ? null
-                    : () => workScheduler!
-                        .checkpoint(isRelevant: () => _isRelevant(z, x, y)),
-                traceAttempt: attempt,
-                imageSize: imageSize,
-              ),
-          tile: tile,
-          attempt: attempt,
-          source: sourceTile);
+        'record',
+        () => VectorTileRenderer(loaded).renderAsync(
+          decoded: parsed.decoded,
+          srcZ: parsed.srcZ,
+          z: z,
+          x: x,
+          y: y,
+          rasterTiles: rasterImages,
+          rasterCoords: rasterCoords,
+          isRelevant: () => _isRelevant(z, x, y),
+          yieldBudget: workScheduler == null
+              ? VectorTileRenderer.defaultYieldBudget
+              : Duration.zero,
+          yieldControl: workScheduler == null
+              ? null
+              : () => workScheduler!.checkpoint(
+                  isRelevant: () => _isRelevant(z, x, y),
+                ),
+          traceAttempt: attempt,
+          imageSize: imageSize,
+        ),
+        tile: tile,
+        attempt: attempt,
+        source: sourceTile,
+      );
       try {
         // Skip the `toImage` snapshot too if the tile went stale while
         // rendering — it is the single most expensive stage.
@@ -756,28 +818,36 @@ class VectorTileRuntime {
         }
         final scheduler = workScheduler;
         Future<ui.Image> snapshot() => VectorTrace.async(
-            'toImage', () => picture.toImage(imageSize, imageSize),
-            tile: tile, attempt: attempt);
+          'toImage',
+          () => picture.toImage(imageSize, imageSize),
+          tile: tile,
+          attempt: attempt,
+        );
         final image = await VectorTrace.async(
-            'imageWait',
-            () => scheduler == null
-                ? snapshot()
-                : scheduler.image(
-                    snapshot,
-                    priority: () => tilePriority?.call(z, x, y) ?? 0,
-                    isRelevant: () => _isRelevant(z, x, y),
-                    // The lane drops irrelevant work before its slot;
-                    // count those drops per tile/attempt in spans.
-                    onRelevanceDrop: () => VectorSpanLog.mark('laneDiscard',
-                        tile: tile, attempt: attempt),
+          'imageWait',
+          () => scheduler == null
+              ? snapshot()
+              : scheduler.image(
+                  snapshot,
+                  priority: () => tilePriority?.call(z, x, y) ?? 0,
+                  isRelevant: () => _isRelevant(z, x, y),
+                  // The lane drops irrelevant work before its slot;
+                  // count those drops per tile/attempt in spans.
+                  onRelevanceDrop: () => VectorSpanLog.mark(
+                    'laneDiscard',
+                    tile: tile,
+                    attempt: attempt,
                   ),
-            tile: tile,
-            attempt: attempt);
+                ),
+          tile: tile,
+          attempt: attempt,
+        );
         if (adaptiveResolution) {
           VectorSpanLog.mark(
-              imageSize == 128 ? 'motionPreview' : 'fullResolution',
-              tile: tile,
-              attempt: attempt);
+            imageSize == 128 ? 'motionPreview' : 'fullResolution',
+            tile: tile,
+            attempt: attempt,
+          );
         }
         // Publish the base image immediately. Label preparation runs on a
         // separate lower-priority lane afterwards and notifies only the label
@@ -834,8 +904,14 @@ class VectorTileRuntime {
   /// of each spawning their own. The shared parse's worker spans carry
   /// the *triggering* attempt's identity (the first requester).
   Future<ParsedVectorTile> _parseAndStoreDedup(
-      Uint8List bytes, TileCoord coord, int z, int x, int y,
-      {required String attempt, required String tile}) {
+    Uint8List bytes,
+    TileCoord coord,
+    int z,
+    int x,
+    int y, {
+    required String attempt,
+    required String tile,
+  }) {
     final requester = '$z/$x/$y';
     final existing = _inFlightParses[coord];
     if (existing != null) {
@@ -844,8 +920,13 @@ class VectorTileRuntime {
       // one slow source parse multiplied by every waiting sibling. Record
       // it separately so the extractor can split trigger from joiner
       // waits (the outer `parseWait` span still measures the total).
-      return VectorTrace.async('parseSharedWait', () => existing,
-          tile: tile, attempt: attempt, source: '$coord');
+      return VectorTrace.async(
+        'parseSharedWait',
+        () => existing,
+        tile: tile,
+        attempt: attempt,
+        source: '$coord',
+      );
     }
     _parseRequesters[coord] = <String>{requester};
     final future = _parseAndStore(
@@ -861,10 +942,12 @@ class VectorTileRuntime {
     // `whenComplete()` forwards the error to the returned future, which is
     // unhandled here and would surface as an uncaught async error whenever a
     // shared parse is cancelled.
-    unawaited(future.then<void>(
-      (_) => _clearParseBookkeeping(coord),
-      onError: (Object _, StackTrace _) => _clearParseBookkeeping(coord),
-    ));
+    unawaited(
+      future.then<void>(
+        (_) => _clearParseBookkeeping(coord),
+        onError: (Object _, StackTrace _) => _clearParseBookkeeping(coord),
+      ),
+    );
     return future;
   }
 
@@ -894,10 +977,13 @@ class VectorTileRuntime {
     return false;
   }
 
-  Future<ParsedVectorTile> _parseAndStore(Uint8List bytes, TileCoord coord,
-      {bool Function()? isRelevant,
-      String? traceTile,
-      String? traceAttempt}) async {
+  Future<ParsedVectorTile> _parseAndStore(
+    Uint8List bytes,
+    TileCoord coord, {
+    bool Function()? isRelevant,
+    String? traceTile,
+    String? traceAttempt,
+  }) async {
     // On native, route through the persistent MVT isolate (one long-lived
     // worker) instead of spawning a fresh `compute()` isolate per tile.
     // On web, or when parseOffThread is false (tests), decode on the
@@ -945,11 +1031,14 @@ class VectorTileRuntime {
   Future<Uint8List> _fetchShared(String url) {
     final existing = _inFlightUrls[url];
     if (existing != null) return existing;
-    final future = downloadTileBytes(url,
-            requestTimeout: requestTimeout, requestSession: _networkCancel)
-        .whenComplete(() {
-      _inFlightUrls.remove(url);
-    });
+    final future =
+        downloadTileBytes(
+          url,
+          requestTimeout: requestTimeout,
+          requestSession: _networkCancel,
+        ).whenComplete(() {
+          _inFlightUrls.remove(url);
+        });
     _inFlightUrls[url] = future;
     return future;
   }
@@ -985,15 +1074,20 @@ class VectorTileRuntime {
   Future<void> _loadSprite() async {
     final spriteUrl = loaded.style.sprite;
     if (spriteUrl == null) return;
-    _spriteLoading = SpriteAtlas.load(spriteUrl,
-            requestTimeout: requestTimeout, requestSession: _networkCancel)
-        .then((atlas) {
-      if (_disposed) {
-        atlas?.dispose();
-        return;
-      }
-      sprite = atlas;
-    }).catchError((_) {});
+    _spriteLoading =
+        SpriteAtlas.load(
+              spriteUrl,
+              requestTimeout: requestTimeout,
+              requestSession: _networkCancel,
+            )
+            .then((atlas) {
+              if (_disposed) {
+                atlas?.dispose();
+                return;
+              }
+              sprite = atlas;
+            })
+            .catchError((_) {});
   }
 
   /// Resolves once the sprite attempt (if any) finished — used by tests.

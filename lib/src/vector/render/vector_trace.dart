@@ -16,8 +16,14 @@ import 'dart:developer' as developer;
 /// downloads serving multiple logical tiles stay correlatable. Both are
 /// `null` for spans/markers whose stage does not know them.
 class VectorSpan {
-  const VectorSpan(this.event, this.tile, this.startUs, this.durationUs,
-      {this.attempt, this.source});
+  const VectorSpan(
+    this.event,
+    this.tile,
+    this.startUs,
+    this.durationUs, {
+    this.attempt,
+    this.source,
+  });
 
   /// Stage name without the `fosm.vector.` prefix (`parseWait`, `record`,
   /// `recordChunk.<layer>`, `geometry`, `dash`, `style`, `fetch`,
@@ -108,25 +114,49 @@ class VectorSpanLog {
 
   /// Records a span that ran for [durationUs] starting at [startUs]
   /// (both on the [nowUs] clock); a no-op when disabled.
-  static void record(String event, String? tile, int startUs, int durationUs,
-      {String? attempt, String? source}) {
+  static void record(
+    String event,
+    String? tile,
+    int startUs,
+    int durationUs, {
+    String? attempt,
+    String? source,
+  }) {
     if (!enabled) return;
     if (_spans.length >= capacity) {
       final removed = _spans.length >> 1;
       _spans.removeRange(0, removed);
       _dropped += removed;
     }
-    _spans.add(VectorSpan(event, tile, startUs, durationUs,
-        attempt: attempt, source: source));
+    _spans.add(
+      VectorSpan(
+        event,
+        tile,
+        startUs,
+        durationUs,
+        attempt: attempt,
+        source: source,
+      ),
+    );
   }
 
   /// Records a zero-duration marker (for example `staleAbort`, `publish`)
   /// so its timestamp can be correlated with neighbouring spans.
-  static void mark(String event,
-      {String? tile, String? attempt, String? source}) {
+  static void mark(
+    String event, {
+    String? tile,
+    String? attempt,
+    String? source,
+  }) {
     if (!enabled) return;
-    record(event, tile, _clock.elapsedMicroseconds, 0,
-        attempt: attempt, source: source);
+    record(
+      event,
+      tile,
+      _clock.elapsedMicroseconds,
+      0,
+      attempt: attempt,
+      source: source,
+    );
   }
 
   // ── Attempt ↔ publication correlation ─────────────────────────────
@@ -179,70 +209,122 @@ class VectorTrace {
   /// from long captures — the trace arm disables them
   /// (`fosm.vectorTraceChunks=false`) and reads fine-grained CPU from the
   /// profiler instead; the spans arm keeps them.
-  static const chunks =
-      bool.fromEnvironment('fosm.vectorTraceChunks', defaultValue: true);
+  static const chunks = bool.fromEnvironment(
+    'fosm.vectorTraceChunks',
+    defaultValue: true,
+  );
 
   /// Whether synchronous stage spans should be emitted at all.
   static bool get syncSpans => tracing && chunks;
 
-  static T sync<T>(String name, T Function() work,
-      {String? tile, String? attempt, String? source}) {
+  static T sync<T>(
+    String name,
+    T Function() work, {
+    String? tile,
+    String? attempt,
+    String? source,
+  }) {
     final record = VectorSpanLog.enabled;
     if (!record) {
       return enabled
-          ? developer.Timeline.timeSync('fosm.vector.$name', work,
-              arguments: _arguments(tile: tile, attempt: attempt, source: source))
+          ? developer.Timeline.timeSync(
+              'fosm.vector.$name',
+              work,
+              arguments: _arguments(
+                tile: tile,
+                attempt: attempt,
+                source: source,
+              ),
+            )
           : work();
     }
     final clock = Stopwatch()..start();
     try {
       return enabled
-          ? developer.Timeline.timeSync('fosm.vector.$name', work,
-              arguments: _arguments(tile: tile, attempt: attempt, source: source))
+          ? developer.Timeline.timeSync(
+              'fosm.vector.$name',
+              work,
+              arguments: _arguments(
+                tile: tile,
+                attempt: attempt,
+                source: source,
+              ),
+            )
           : work();
     } finally {
       VectorSpanLog.record(
-          name, tile, VectorSpanLog.nowUs() - clock.elapsedMicroseconds,
-          clock.elapsedMicroseconds,
-          attempt: attempt, source: source);
+        name,
+        tile,
+        VectorSpanLog.nowUs() - clock.elapsedMicroseconds,
+        clock.elapsedMicroseconds,
+        attempt: attempt,
+        source: source,
+      );
     }
   }
 
-  static Future<T> async<T>(String name, Future<T> Function() work,
-      {String? tile, String? attempt, String? source}) {
+  static Future<T> async<T>(
+    String name,
+    Future<T> Function() work, {
+    String? tile,
+    String? attempt,
+    String? source,
+  }) {
     final record = VectorSpanLog.enabled;
     if (!record && !enabled) return work();
-    return _tracedAsync(name, work,
-        tile: tile, attempt: attempt, source: source, record: record);
+    return _tracedAsync(
+      name,
+      work,
+      tile: tile,
+      attempt: attempt,
+      source: source,
+      record: record,
+    );
   }
 
-  static Future<T> _tracedAsync<T>(String name, Future<T> Function() work,
-      {String? tile,
-      String? attempt,
-      String? source,
-      required bool record}) async {
+  static Future<T> _tracedAsync<T>(
+    String name,
+    Future<T> Function() work, {
+    String? tile,
+    String? attempt,
+    String? source,
+    required bool record,
+  }) async {
     final startUs = VectorSpanLog.nowUs();
     if (!enabled) {
       try {
         return await work();
       } finally {
         if (record) {
-          VectorSpanLog.record(name, tile, startUs, VectorSpanLog.nowUs() - startUs,
-              attempt: attempt, source: source);
+          VectorSpanLog.record(
+            name,
+            tile,
+            startUs,
+            VectorSpanLog.nowUs() - startUs,
+            attempt: attempt,
+            source: source,
+          );
         }
       }
     }
     final task = developer.TimelineTask()
-      ..start('fosm.vector.$name',
-          arguments: _arguments(
-              tile: tile, attempt: attempt, source: source));
+      ..start(
+        'fosm.vector.$name',
+        arguments: _arguments(tile: tile, attempt: attempt, source: source),
+      );
     try {
       return await work();
     } finally {
       task.finish();
       if (record) {
-        VectorSpanLog.record(name, tile, startUs, VectorSpanLog.nowUs() - startUs,
-            attempt: attempt, source: source);
+        VectorSpanLog.record(
+          name,
+          tile,
+          startUs,
+          VectorSpanLog.nowUs() - startUs,
+          attempt: attempt,
+          source: source,
+        );
       }
     }
   }
@@ -250,8 +332,11 @@ class VectorTrace {
   /// Timeline event arguments carrying the correlation identity (tile,
   /// attempt, source) so DevTools captures correlate exactly like the
   /// span log. `null` when nothing is known — no empty argument maps.
-  static Map<String, String>? _arguments(
-      {String? tile, String? attempt, String? source}) {
+  static Map<String, String>? _arguments({
+    String? tile,
+    String? attempt,
+    String? source,
+  }) {
     if (tile == null && attempt == null && source == null) return null;
     return {
       'tile': ?tile,

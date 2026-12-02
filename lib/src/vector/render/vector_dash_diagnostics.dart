@@ -3,8 +3,9 @@
 class VectorDashDiagnostics {
   VectorDashDiagnostics._();
 
-  static const bool enabled =
-      bool.fromEnvironment('fosm.vectorDashDiagnostics');
+  static const bool enabled = bool.fromEnvironment(
+    'fosm.vectorDashDiagnostics',
+  );
   static const int capacity = 4096;
   static final Map<(String?, String?, String), VectorDashStats> _rows = {};
   static int _dropped = 0;
@@ -32,9 +33,9 @@ class VectorDashDiagnostics {
   /// the window. A nonzero dropped count makes the report incomplete; it
   /// counts rejected counter updates, not necessarily distinct rows.
   static Map<String, Object> snapshot() => {
-        'droppedUpdates': _dropped,
-        'rows': [for (final row in _rows.values) row.toJson()],
-      };
+    'droppedUpdates': _dropped,
+    'rows': [for (final row in _rows.values) row.toJson()],
+  };
 }
 
 class VectorDashStats {
@@ -57,18 +58,18 @@ class VectorDashStats {
   int solidFallbacks = 0;
 
   Map<String, Object?> toJson() => {
-        'tile': tile,
-        'attempt': attempt,
-        'layer': layer,
-        'contours': contours,
-        'patternSteps': patternSteps,
-        'extractions': extractions,
-        'culledExtractions': culledExtractions,
-        'culledUnproven': culledUnproven,
-        'offscreenExtractions': offscreenExtractions,
-        'unknownBounds': unknownBounds,
-        'extractionUs': extractionTicks * 1000000 / _frequency,
-        'drawDispatchUs': drawDispatchTicks * 1000000 / _frequency,
-        'solidFallbacks': solidFallbacks,
-      };
+    'tile': tile,
+    'attempt': attempt,
+    'layer': layer,
+    'contours': contours,
+    'patternSteps': patternSteps,
+    'extractions': extractions,
+    'culledExtractions': culledExtractions,
+    'culledUnproven': culledUnproven,
+    'offscreenExtractions': offscreenExtractions,
+    'unknownBounds': unknownBounds,
+    'extractionUs': extractionTicks * 1000000 / _frequency,
+    'drawDispatchUs': drawDispatchTicks * 1000000 / _frequency,
+    'solidFallbacks': solidFallbacks,
+  };
 }

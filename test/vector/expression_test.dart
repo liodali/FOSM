@@ -33,26 +33,28 @@ void main() {
       expect(dependsOnProperties(['has', 'name']), isTrue);
       expect(dependsOnProperties(['zoom']), isFalse);
       expect(
-          dependsOnProperties([
-            'interpolate',
-            ['linear'],
-            ['zoom'],
+        dependsOnProperties([
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          5,
+          [
+            'step',
+            2,
+            ['get', 'rank'],
             5,
-            [
-              'step',
-              2,
-              ['get', 'rank'],
-              5,
-              3
-            ]
-          ]),
-          isTrue);
+            3,
+          ],
+        ]),
+        isTrue,
+      );
       expect(
-          dependsOnProperties([
-            'literal',
-            ['get', 'class']
-          ]),
-          isFalse);
+        dependsOnProperties([
+          'literal',
+          ['get', 'class'],
+        ]),
+        isFalse,
+      );
     });
   });
 
@@ -70,7 +72,7 @@ void main() {
         evaluateExpression([
           '==',
           ['get', 'class'],
-          'motorway'
+          'motorway',
         ], ctx(7)),
         isTrue,
       );
@@ -78,7 +80,7 @@ void main() {
         evaluateExpression([
           '>=',
           ['get', 'admin_level'],
-          4
+          4,
         ], ctx(7)),
         isTrue,
       );
@@ -86,7 +88,7 @@ void main() {
         evaluateExpression([
           '<',
           ['get', 'admin_level'],
-          4
+          4,
         ], ctx(7)),
         isFalse,
       );
@@ -100,12 +102,12 @@ void main() {
         [
           '==',
           ['get', 'class'],
-          'motorway'
+          'motorway',
         ],
         [
           '>=',
           ['get', 'admin_level'],
-          2
+          2,
         ],
       ];
       expect(evaluateExpression(all, ctx(7)), isTrue);
@@ -115,12 +117,12 @@ void main() {
         [
           '==',
           ['get', 'class'],
-          'residential'
+          'residential',
         ],
         [
           '==',
           ['get', 'brunnel'],
-          'tunnel'
+          'tunnel',
         ],
       ];
       expect(evaluateExpression(any, ctx(7)), isTrue);
@@ -131,7 +133,7 @@ void main() {
         evaluateExpression([
           'concat',
           'a ',
-          ['get', 'name']
+          ['get', 'name'],
         ], ctx(7)),
         'a Zürich',
       );
@@ -144,7 +146,7 @@ void main() {
       final expr = [
         'coalesce',
         ['get', 'missing'],
-        ['get', 'name']
+        ['get', 'name'],
       ];
       expect(evaluateExpression(expr, ctx(7)), 'Zürich');
     });
@@ -205,7 +207,7 @@ void main() {
         7,
         2,
         12,
-        3
+        3,
       ];
       expect(evaluateExpression(expr, ctx(6)), 1);
       expect(evaluateExpression(expr, ctx(7)), 2);
@@ -256,13 +258,13 @@ void main() {
         [
           '==',
           ['get', 'brunnel'],
-          'tunnel'
+          'tunnel',
         ],
         'tunnel-style',
         [
           '==',
           ['get', 'brunnel'],
-          'bridge'
+          'bridge',
         ],
         'bridge-style',
         'plain',
@@ -283,12 +285,12 @@ void main() {
         [
           '==',
           ['get', 'class'],
-          'motorway'
+          'motorway',
         ],
         [
           '>=',
           ['get', 'admin_level'],
-          2
+          2,
         ],
       ];
       expect(matchesFilter(filter, ctx(7)), isTrue);
@@ -296,16 +298,19 @@ void main() {
 
     test('legacy in / !in / has / !has', () {
       expect(
-          matchesFilter(['in', 'class', 'trunk', 'motorway'], ctx(7)), isTrue);
+        matchesFilter(['in', 'class', 'trunk', 'motorway'], ctx(7)),
+        isTrue,
+      );
       expect(matchesFilter(['!in', 'class', 'trunk', 'trunk'], ctx(7)), isTrue);
       expect(matchesFilter(['has', 'name'], ctx(7)), isTrue);
       expect(matchesFilter(['!has', 'missing'], ctx(7)), isTrue);
       expect(
-          matchesFilter([
-            'none',
-            ['==', 'class', 'x']
-          ], ctx(7)),
-          isTrue);
+        matchesFilter([
+          'none',
+          ['==', 'class', 'x'],
+        ], ctx(7)),
+        isTrue,
+      );
     });
 
     test('null filter matches everything', () {
@@ -325,16 +330,23 @@ void main() {
     test('evaluateColorExpr parses strings', () {
       expect(evaluateColorExpr('#ff0000', ctx(7)), const Color(0xFFFF0000));
       expect(
-          evaluateColorExpr(['to-color', '#00ff0080'], ctx(7)), isA<Color>());
+        evaluateColorExpr(['to-color', '#00ff0080'], ctx(7)),
+        isA<Color>(),
+      );
     });
 
     test('unknown operator yields typed fallback, not a crash', () {
       expect(
-          evaluateNumExpr([
+        evaluateNumExpr(
+          [
             'voodoo',
-            ['zoom']
-          ], ctx(7), fallback: 42),
-          42);
+            ['zoom'],
+          ],
+          ctx(7),
+          fallback: 42,
+        ),
+        42,
+      );
       expect(evaluateColorExpr(['voodoo'], ctx(7)), isNull);
     });
   });
@@ -355,7 +367,8 @@ void main() {
       expect(cached.evaluate(ctx(7)), 'motorway');
       expect(
         cached.evaluate(
-            const EvaluationContext(zoom: 7, properties: {'class': 'river'})),
+          const EvaluationContext(zoom: 7, properties: {'class': 'river'}),
+        ),
         'river',
       );
     });
@@ -364,11 +377,12 @@ void main() {
       expect(CachedExpression(null).evaluate(ctx(7)), isNull);
       expect(CachedExpression(16).evaluate(ctx(7)), 16);
       expect(
-          CachedExpression([
-            'literal',
-            ['get', 'x']
-          ]).propertyDependent,
-          isFalse);
+        CachedExpression([
+          'literal',
+          ['get', 'x'],
+        ]).propertyDependent,
+        isFalse,
+      );
     });
 
     test('typed accessors match evaluateNumExpr/Color/String semantics', () {
@@ -378,7 +392,7 @@ void main() {
         ['zoom'],
         10,
         8,
-        16
+        16,
       ]);
       expect(below.number(ctx(7), fallback: 1), 10);
       final above = CachedExpression([
@@ -386,7 +400,7 @@ void main() {
         ['zoom'],
         10,
         8,
-        16
+        16,
       ]);
       expect(above.number(ctx(9), fallback: 1), 16);
       expect(
@@ -400,7 +414,7 @@ void main() {
       expect(
         CachedExpression([
           'to-string',
-          ['get', 'name']
+          ['get', 'name'],
         ]).string(ctx(7)),
         'Zürich',
       );
@@ -411,10 +425,11 @@ void main() {
       final cached = CachedExpression(['get', 'rank']);
       expect(
         cached.number(
-            const EvaluationContext(zoom: 7, properties: {'rank': 99}),
-            fallback: 0,
-            min: 6,
-            max: 64),
+          const EvaluationContext(zoom: 7, properties: {'rank': 99}),
+          fallback: 0,
+          min: 6,
+          max: 64,
+        ),
         64,
       );
     });
@@ -437,12 +452,12 @@ void main() {
       [
         '==',
         ['get', 'class'],
-        'motorway'
+        'motorway',
       ],
       [
         '==',
         ['get', 'missing'],
-        'motorway'
+        'motorway',
       ],
       ['in', 'class', 'motorway', 'trunk'],
       ['in', 'class', 'river'],
@@ -454,7 +469,7 @@ void main() {
       ['!has', 'missing'],
       [
         'has',
-        ['get', 'name']
+        ['get', 'name'],
       ],
       [
         'all',
@@ -497,10 +512,10 @@ void main() {
         [
           '==',
           ['get', 'class'],
-          'motorway'
+          'motorway',
         ],
         true,
-        false
+        false,
       ],
     ];
     final parityContexts = [
@@ -508,7 +523,9 @@ void main() {
       const EvaluationContext(zoom: 7, properties: {}),
       const EvaluationContext(zoom: 12, properties: null),
       const EvaluationContext(
-          zoom: 7, properties: {'class': 'river', 'name': 'Aare'}),
+        zoom: 7,
+        properties: {'class': 'river', 'name': 'Aare'},
+      ),
     ];
 
     test('compiled filters match matchesFilter on every branch', () {
@@ -518,7 +535,8 @@ void main() {
           expect(
             compiled(context),
             matchesFilter(filter, context),
-            reason: 'parity failure for filter $filter at zoom '
+            reason:
+                'parity failure for filter $filter at zoom '
                 '${context.zoom} with ${context.properties}',
           );
         }
@@ -537,10 +555,15 @@ void main() {
       // A feature whose properties contain a 'motorway' key must not make
       // the right side suddenly read that property.
       expect(
-        compiled(const EvaluationContext(zoom: 7, properties: {
-          'class': 'other',
-          'motorway': 'other',
-        })),
+        compiled(
+          const EvaluationContext(
+            zoom: 7,
+            properties: {
+              'class': 'other',
+              'motorway': 'other',
+            },
+          ),
+        ),
         isFalse,
       );
     });
@@ -565,6 +588,68 @@ void main() {
       expect(parseCssColor('hsl(0, 100%, 50%)'), const Color(0xFFFF0000));
       expect(parseCssColor('transparent')!.a, 0);
       expect(parseCssColor('not-a-color'), isNull);
+    });
+  });
+
+  group('geometry-type', () {
+    // OpenFreeMap Liberty's road_minor filter: before geometry-type was
+    // supported it always failed, dropping residential streets and paths.
+    const roadMinor = [
+      'all',
+      [
+        'match',
+        ['geometry-type'],
+        ['LineString', 'MultiLineString'],
+        true,
+        false,
+      ],
+      [
+        'match',
+        ['get', 'class'],
+        ['minor'],
+        true,
+        false,
+      ],
+    ];
+    const minor = {'class': 'minor'};
+    const line = EvaluationContext(
+      zoom: 15,
+      properties: minor,
+      geometryType: 'LineString',
+    );
+    const polygon = EvaluationContext(
+      zoom: 15,
+      properties: minor,
+      geometryType: 'Polygon',
+    );
+
+    test('expression returns the feature type', () {
+      expect(evaluateExpression(['geometry-type'], line), 'LineString');
+    });
+
+    test('match on geometry-type filters by type', () {
+      expect(matchesFilter(roadMinor, line), isTrue);
+      expect(matchesFilter(roadMinor, polygon), isFalse);
+      expect(compileFilter(roadMinor)(line), isTrue);
+      expect(compileFilter(roadMinor)(polygon), isFalse);
+    });
+
+    test(r'legacy $type key reads the geometry type', () {
+      const legacy = ['==', r'$type', 'LineString'];
+      expect(matchesFilter(legacy, line), isTrue);
+      expect(matchesFilter(legacy, polygon), isFalse);
+      expect(compileFilter(legacy)(line), isTrue);
+      expect(compileFilter(legacy)(polygon), isFalse);
+      const legacyIn = ['in', r'$type', 'Point', 'Polygon'];
+      expect(compileFilter(legacyIn)(polygon), isTrue);
+      expect(compileFilter(legacyIn)(line), isFalse);
+    });
+
+    test('is feature-dependent, so not cached per layer', () {
+      expect(dependsOnProperties(['geometry-type']), isTrue);
+      final cached = CachedExpression(['geometry-type']);
+      expect(cached.evaluate(line), 'LineString');
+      expect(cached.evaluate(polygon), 'Polygon');
     });
   });
 }

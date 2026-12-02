@@ -114,9 +114,10 @@ class VectorTileRenderer {
   }) async {
     assert(imageSize > 0);
     final recorder = ui.PictureRecorder();
-    final canvas = ui.Canvas(recorder,
-        ui.Rect.fromLTWH(0, 0, imageSize.toDouble(), imageSize.toDouble()))
-      ..scale(imageSize / tileSize);
+    final canvas = ui.Canvas(
+      recorder,
+      ui.Rect.fromLTWH(0, 0, imageSize.toDouble(), imageSize.toDouble()),
+    )..scale(imageSize / tileSize);
     final ctx = EvaluationContext(zoom: z.toDouble());
     _traceTile = '$z/$x/$y';
     _traceAttempt = traceAttempt;
@@ -156,7 +157,15 @@ class VectorTileRenderer {
             _paintBackground(canvas, layer, ctx);
           case StyleLayerType.raster:
             _paintRaster(
-                canvas, layer, ctx, z, x, y, rasterTiles, rasterCoords);
+              canvas,
+              layer,
+              ctx,
+              z,
+              x,
+              y,
+              rasterTiles,
+              rasterCoords,
+            );
           case StyleLayerType.fill:
             chunks = _paintFillLikeChunks(
               canvas,
@@ -214,8 +223,12 @@ class VectorTileRenderer {
         // work when inspecting CPU samples inside a recording chunk.
         final iterator = chunks.iterator;
         while (VectorTrace.syncSpans
-            ? VectorTrace.sync('recordChunk.${layer.id}', iterator.moveNext,
-                tile: _traceTile, attempt: _traceAttempt)
+            ? VectorTrace.sync(
+                'recordChunk.${layer.id}',
+                iterator.moveNext,
+                tile: _traceTile,
+                attempt: _traceAttempt,
+              )
             : iterator.moveNext()) {
           await maybeYield();
         }
@@ -248,8 +261,10 @@ class VectorTileRenderer {
     Map<String, TileCoord> rasterCoords = const {},
   }) {
     final recorder = ui.PictureRecorder();
-    final canvas =
-        ui.Canvas(recorder, const ui.Rect.fromLTWH(0, 0, tileSize, tileSize));
+    final canvas = ui.Canvas(
+      recorder,
+      const ui.Rect.fromLTWH(0, 0, tileSize, tileSize),
+    );
     final ctx = EvaluationContext(zoom: z.toDouble());
     _traceTile = '$z/$x/$y';
 
@@ -263,15 +278,33 @@ class VectorTileRenderer {
         case StyleLayerType.raster:
           _paintRaster(canvas, layer, ctx, z, x, y, rasterTiles, rasterCoords);
         case StyleLayerType.fill:
-          _paintFillLike(canvas, layer, decoded, srcZ, z, x, y, ctx,
-              extrusion: false);
+          _paintFillLike(
+            canvas,
+            layer,
+            decoded,
+            srcZ,
+            z,
+            x,
+            y,
+            ctx,
+            extrusion: false,
+          );
         case StyleLayerType.line:
           _paintLines(canvas, layer, decoded, srcZ, z, x, y, ctx);
         case StyleLayerType.circle:
           _paintCircles(canvas, layer, decoded, srcZ, z, x, y, ctx);
         case StyleLayerType.fillExtrusion:
-          _paintFillLike(canvas, layer, decoded, srcZ, z, x, y, ctx,
-              extrusion: true);
+          _paintFillLike(
+            canvas,
+            layer,
+            decoded,
+            srcZ,
+            z,
+            x,
+            y,
+            ctx,
+            extrusion: true,
+          );
         case StyleLayerType.symbol:
           break;
         case StyleLayerType.unknown:
@@ -283,12 +316,18 @@ class VectorTileRenderer {
   }
 
   void _paintBackground(
-      ui.Canvas canvas, StyleLayer layer, EvaluationContext ctx) {
-    final color = _styleColor(layer.paint['background-color'], ctx) ??
+    ui.Canvas canvas,
+    StyleLayer layer,
+    EvaluationContext ctx,
+  ) {
+    final color =
+        _styleColor(layer.paint['background-color'], ctx) ??
         const ui.Color(0xFF000000);
-    final opacity =
-        _styleNumber(layer.paint['background-opacity'], ctx, fallback: 1)
-            .clamp(0.0, 1.0);
+    final opacity = _styleNumber(
+      layer.paint['background-opacity'],
+      ctx,
+      fallback: 1,
+    ).clamp(0.0, 1.0);
     canvas.drawRect(
       const ui.Rect.fromLTWH(0, 0, tileSize, tileSize),
       ui.Paint()..color = _alpha(color, opacity),
@@ -311,9 +350,11 @@ class VectorTileRenderer {
     final coord = rasterCoords[sourceName];
     if (image == null || coord == null) return;
 
-    final opacity =
-        _styleNumber(layer.paint['raster-opacity'], ctx, fallback: 1)
-            .clamp(0.0, 1.0);
+    final opacity = _styleNumber(
+      layer.paint['raster-opacity'],
+      ctx,
+      fallback: 1,
+    ).clamp(0.0, 1.0);
     if (opacity <= 0) return;
 
     // The raster tile may be an ancestor (over-zoom): draw the sub-rect
@@ -351,14 +392,13 @@ class VectorTileRenderer {
     int z,
     int x,
     int y,
-  ) =>
-      TileTransform.forLayer(
-        z: z,
-        x: x,
-        y: y,
-        srcZ: srcZ,
-        extent: data.extent,
-      );
+  ) => TileTransform.forLayer(
+    z: z,
+    x: x,
+    y: y,
+    srcZ: srcZ,
+    extent: data.extent,
+  );
 
   // ── Fills (and flat fill-extrusions) ─────────────────────────────────
 
@@ -411,8 +451,11 @@ class VectorTileRenderer {
 
     // A static opacity of 0 retires the layer before any geometry work.
     if (opacityIsStatic) {
-      final opacity =
-          _styleNumber(opacityExpr, baseCtx, fallback: 1).clamp(0.0, 1.0);
+      final opacity = _styleNumber(
+        opacityExpr,
+        baseCtx,
+        fallback: 1,
+      ).clamp(0.0, 1.0);
       if (opacity <= 0) return;
     }
 
@@ -437,6 +480,7 @@ class VectorTileRenderer {
       final featureCtx = EvaluationContext(
         zoom: baseCtx.zoom,
         properties: feature.properties,
+        geometryType: feature.geomType.styleName,
       );
       if (!_styleFilter(layer.filter, featureCtx)) continue;
 
@@ -448,8 +492,11 @@ class VectorTileRenderer {
       } else {
         color =
             _styleColor(colorExpr, featureCtx) ?? const ui.Color(0xFF000000);
-        opacity =
-            _styleNumber(opacityExpr, featureCtx, fallback: 1).clamp(0.0, 1.0);
+        opacity = _styleNumber(
+          opacityExpr,
+          featureCtx,
+          fallback: 1,
+        ).clamp(0.0, 1.0);
         if (opacity <= 0) continue;
       }
 
@@ -515,8 +562,12 @@ class VectorTileRenderer {
     final opacityExpr = layer.paint['line-opacity'];
     final widthExpr = layer.paint['line-width'];
 
-    final cache = _StaticPaintCache(layer, baseCtx,
-        traceTile: _traceTile, traceAttempt: _traceAttempt);
+    final cache = _StaticPaintCache(
+      layer,
+      baseCtx,
+      traceTile: _traceTile,
+      traceAttempt: _traceAttempt,
+    );
     final transform = _transformFor(data, srcZ, z, x, y);
 
     final cap = _strokeCap(cache.raw(baseCtx, layer.layout, 'line-cap'));
@@ -524,15 +575,16 @@ class VectorTileRenderer {
     final dashRaw = cache.raw(baseCtx, layer.paint, 'line-dasharray');
     final hasDash = dashRaw is List && dashRaw.length >= 2;
 
-    final dataDriven = dependsOnProperties(colorExpr) ||
+    final dataDriven =
+        dependsOnProperties(colorExpr) ||
         dependsOnProperties(opacityExpr) ||
         dependsOnProperties(widthExpr);
 
     final staticWidth = dataDriven
         ? null
         : cache
-            .number(baseCtx, layer.paint, 'line-width', fallback: 1)
-            .clamp(0.0, 100.0);
+              .number(baseCtx, layer.paint, 'line-width', fallback: 1)
+              .clamp(0.0, 100.0);
 
     // Cull margin covers stroke bleed past the tile edge.
     final margin = (staticWidth ?? 16) / 2 + 4;
@@ -548,7 +600,8 @@ class VectorTileRenderer {
     double staticOpacity = 1, staticWidthValue = 1;
 
     if (!dataDriven) {
-      staticColor = cache.color(baseCtx, layer.paint, 'line-color') ??
+      staticColor =
+          cache.color(baseCtx, layer.paint, 'line-color') ??
           const ui.Color(0xFF000000);
       staticOpacity = cache
           .number(baseCtx, layer.paint, 'line-opacity', fallback: 1)
@@ -563,6 +616,7 @@ class VectorTileRenderer {
       final featureCtx = EvaluationContext(
         zoom: baseCtx.zoom,
         properties: feature.properties,
+        geometryType: feature.geomType.styleName,
       );
       if (!_styleFilter(layer.filter, featureCtx)) continue;
 
@@ -575,16 +629,24 @@ class VectorTileRenderer {
       } else {
         color =
             _styleColor(colorExpr, featureCtx) ?? const ui.Color(0xFF000000);
-        opacity =
-            _styleNumber(opacityExpr, featureCtx, fallback: 1).clamp(0.0, 1.0);
-        width =
-            _styleNumber(widthExpr, featureCtx, fallback: 1).clamp(0.0, 100.0);
+        opacity = _styleNumber(
+          opacityExpr,
+          featureCtx,
+          fallback: 1,
+        ).clamp(0.0, 1.0);
+        width = _styleNumber(
+          widthExpr,
+          featureCtx,
+          fallback: 1,
+        ).clamp(0.0, 100.0);
         if (opacity <= 0 || width <= 0) continue;
       }
 
       final key = '${color.toARGB32()}:$opacity:$width';
-      final batch =
-          groups.putIfAbsent(key, () => _LineBatch(color, opacity, width));
+      final batch = groups.putIfAbsent(
+        key,
+        () => _LineBatch(color, opacity, width),
+      );
       yield* _addPartsChunks(
         batch.path,
         feature,
@@ -603,9 +665,16 @@ class VectorTileRenderer {
         ..strokeJoin = join;
       if (hasDash && batch.width >= 0.5) {
         yield* _traceChunks(
-            'dash',
-            _drawDashedChunks(
-                canvas, batch.path, paint, dashRaw, batch.width, layer.id));
+          'dash',
+          _drawDashedChunks(
+            canvas,
+            batch.path,
+            paint,
+            dashRaw,
+            batch.width,
+            layer.id,
+          ),
+        );
       } else {
         canvas.drawPath(batch.path, paint);
       }
@@ -651,14 +720,22 @@ class VectorTileRenderer {
     final data = _sourceData(layer, decoded);
     if (data == null || data.features.isEmpty) return;
 
-    final cache = _StaticPaintCache(layer, baseCtx,
-        traceTile: _traceTile, traceAttempt: _traceAttempt);
+    final cache = _StaticPaintCache(
+      layer,
+      baseCtx,
+      traceTile: _traceTile,
+      traceAttempt: _traceAttempt,
+    );
     final transform = _transformFor(data, srcZ, z, x, y);
 
-    final dataDriven = const ['circle-color', 'circle-opacity', 'circle-radius']
-        .any((k) => dependsOnProperties(layer.paint[k]));
+    final dataDriven = const [
+      'circle-color',
+      'circle-opacity',
+      'circle-radius',
+    ].any((k) => dependsOnProperties(layer.paint[k]));
 
-    final staticColor = cache.color(baseCtx, layer.paint, 'circle-color') ??
+    final staticColor =
+        cache.color(baseCtx, layer.paint, 'circle-color') ??
         const ui.Color(0xFF000000);
     final staticOpacity = cache
         .number(baseCtx, layer.paint, 'circle-opacity', fallback: 1)
@@ -671,7 +748,7 @@ class VectorTileRenderer {
         .clamp(0.0, 100.0);
     final strokeColor =
         cache.color(baseCtx, layer.paint, 'circle-stroke-color') ??
-            const ui.Color(0xFF000000);
+        const ui.Color(0xFF000000);
     final strokeOpacity = cache
         .number(baseCtx, layer.paint, 'circle-stroke-opacity', fallback: 1)
         .clamp(0.0, 1.0);
@@ -681,9 +758,9 @@ class VectorTileRenderer {
     final fill = ui.Paint()..color = _alpha(staticColor, staticOpacity);
     final stroke = (strokeWidth > 0 && strokeOpacity > 0)
         ? (ui.Paint()
-          ..color = _alpha(strokeColor, strokeOpacity)
-          ..style = ui.PaintingStyle.stroke
-          ..strokeWidth = strokeWidth)
+            ..color = _alpha(strokeColor, strokeOpacity)
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = strokeWidth)
         : null;
 
     final margin = staticRadius + strokeWidth + 4;
@@ -699,18 +776,23 @@ class VectorTileRenderer {
       final featureCtx = EvaluationContext(
         zoom: baseCtx.zoom,
         properties: feature.properties,
+        geometryType: feature.geomType.styleName,
       );
       if (!_styleFilter(layer.filter, featureCtx)) continue;
 
       double opacity = staticOpacity, radius = staticRadius;
       ui.Color color = staticColor;
       if (dataDriven) {
-        opacity = _styleNumber(layer.paint['circle-opacity'], featureCtx,
-                fallback: staticOpacity)
-            .clamp(0.0, 1.0);
-        radius = _styleNumber(layer.paint['circle-radius'], featureCtx,
-                fallback: staticRadius)
-            .clamp(0.0, 512.0);
+        opacity = _styleNumber(
+          layer.paint['circle-opacity'],
+          featureCtx,
+          fallback: staticOpacity,
+        ).clamp(0.0, 1.0);
+        radius = _styleNumber(
+          layer.paint['circle-radius'],
+          featureCtx,
+          fallback: staticRadius,
+        ).clamp(0.0, 512.0);
         color =
             _styleColor(layer.paint['circle-color'], featureCtx) ?? staticColor;
         if (opacity <= 0 || radius <= 0) continue;
@@ -747,9 +829,10 @@ class VectorTileRenderer {
     TileTransform transform,
     ui.Rect bounds, {
     required bool close,
-  }) =>
-      _traceChunks('geometry',
-          _addPartsWork(path, feature, transform, bounds, close: close));
+  }) => _traceChunks(
+    'geometry',
+    _addPartsWork(path, feature, transform, bounds, close: close),
+  );
 
   Iterable<void> _addPartsWork(
     ui.Path path,
@@ -841,7 +924,7 @@ class VectorTileRenderer {
     // extra logical pixels cover antialiasing and numerical uncertainty.
     final strokeMargin =
         width * (paint.strokeMiterLimit > 2 ? paint.strokeMiterLimit : 2) / 2 +
-            2;
+        2;
     for (final metric in path.computeMetrics()) {
       final contourStats = VectorDashDiagnostics.enabled ? stats() : null;
       if (contourStats != null) contourStats.contours++;
@@ -874,7 +957,8 @@ class VectorTileRenderer {
                   p.dy.isFinite &&
                   p.dx.abs() < 1e6 &&
                   p.dy.abs() < 1e6) {
-                outside = p.dx + radius < 0 ||
+                outside =
+                    p.dx + radius < 0 ||
                     p.dy + radius < 0 ||
                     p.dx - radius > tileSize ||
                     p.dy - radius > tileSize;
@@ -950,44 +1034,61 @@ class VectorTileRenderer {
       color.withValues(alpha: color.a * opacity.clamp(0.0, 1.0));
 
   static ui.StrokeCap _strokeCap(dynamic value) => switch (value) {
-        'round' => ui.StrokeCap.round,
-        'square' => ui.StrokeCap.square,
-        _ => ui.StrokeCap.butt,
-      };
+    'round' => ui.StrokeCap.round,
+    'square' => ui.StrokeCap.square,
+    _ => ui.StrokeCap.butt,
+  };
 
   static ui.StrokeJoin _strokeJoin(dynamic value) => switch (value) {
-        'round' => ui.StrokeJoin.round,
-        'bevel' => ui.StrokeJoin.bevel,
-        _ => ui.StrokeJoin.miter,
-      };
+    'round' => ui.StrokeJoin.round,
+    'bevel' => ui.StrokeJoin.bevel,
+    _ => ui.StrokeJoin.miter,
+  };
 
   ui.Color? _styleColor(dynamic expr, EvaluationContext ctx) =>
       VectorTrace.syncSpans
-          ? VectorTrace.sync('style', () => evaluateColorExpr(expr, ctx),
-              tile: _traceTile, attempt: _traceAttempt)
-          : evaluateColorExpr(expr, ctx);
+      ? VectorTrace.sync(
+          'style',
+          () => evaluateColorExpr(expr, ctx),
+          tile: _traceTile,
+          attempt: _traceAttempt,
+        )
+      : evaluateColorExpr(expr, ctx);
 
-  double _styleNumber(dynamic expr, EvaluationContext ctx,
-          {required double fallback}) =>
-      VectorTrace.syncSpans
-          ? VectorTrace.sync(
-              'style', () => evaluateNumExpr(expr, ctx, fallback: fallback),
-              tile: _traceTile, attempt: _traceAttempt)
-          : evaluateNumExpr(expr, ctx, fallback: fallback);
+  double _styleNumber(
+    dynamic expr,
+    EvaluationContext ctx, {
+    required double fallback,
+  }) => VectorTrace.syncSpans
+      ? VectorTrace.sync(
+          'style',
+          () => evaluateNumExpr(expr, ctx, fallback: fallback),
+          tile: _traceTile,
+          attempt: _traceAttempt,
+        )
+      : evaluateNumExpr(expr, ctx, fallback: fallback);
 
   bool _styleFilter(dynamic filter, EvaluationContext ctx) =>
       VectorTrace.syncSpans
-          ? VectorTrace.sync('style', () => matchesFilter(filter, ctx),
-              tile: _traceTile, attempt: _traceAttempt)
-          : matchesFilter(filter, ctx);
+      ? VectorTrace.sync(
+          'style',
+          () => matchesFilter(filter, ctx),
+          tile: _traceTile,
+          attempt: _traceAttempt,
+        )
+      : matchesFilter(filter, ctx);
 
   Iterable<void> _traceChunks(String name, Iterable<void> chunks) =>
       VectorTrace.syncSpans ? _tracedChunks(name, chunks) : chunks;
 
   Iterable<void> _tracedChunks(String name, Iterable<void> chunks) sync* {
     final iterator = chunks.iterator;
-    while (VectorTrace.sync(name, iterator.moveNext,
-        tile: _traceTile, attempt: _traceAttempt)) {
+    while (VectorTrace.sync(
+      name,
+      iterator.moveNext,
+      tile: _traceTile,
+      attempt: _traceAttempt,
+    )) {
       yield null;
     }
   }
@@ -1022,26 +1123,40 @@ class _StaticPaintCache {
   final String? traceAttempt;
   final Map<String, dynamic> _cache = {};
 
-  _StaticPaintCache(StyleLayer layer, this.baseCtx,
-      {this.traceTile, this.traceAttempt});
+  _StaticPaintCache(
+    StyleLayer layer,
+    this.baseCtx, {
+    this.traceTile,
+    this.traceAttempt,
+  });
 
   dynamic raw(
-      EvaluationContext featureCtx, Map<String, dynamic> props, String key) {
+    EvaluationContext featureCtx,
+    Map<String, dynamic> props,
+    String key,
+  ) {
     final expr = props[key];
     if (expr == null) return null;
     if (dependsOnProperties(expr)) {
       return VectorTrace.syncSpans
           ? VectorTrace.sync(
-              'style', () => evaluateExpression(expr, featureCtx),
-              tile: traceTile, attempt: traceAttempt)
+              'style',
+              () => evaluateExpression(expr, featureCtx),
+              tile: traceTile,
+              attempt: traceAttempt,
+            )
           : evaluateExpression(expr, featureCtx);
     }
     if (VectorTrace.syncSpans) {
       return _cache.putIfAbsent(
-          key,
-          () => VectorTrace.sync(
-              'style', () => evaluateExpression(expr, baseCtx),
-              tile: traceTile, attempt: traceAttempt));
+        key,
+        () => VectorTrace.sync(
+          'style',
+          () => evaluateExpression(expr, baseCtx),
+          tile: traceTile,
+          attempt: traceAttempt,
+        ),
+      );
     }
     return _cache.putIfAbsent(key, () => evaluateExpression(expr, baseCtx));
   }
