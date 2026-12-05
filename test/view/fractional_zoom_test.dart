@@ -372,7 +372,7 @@ void main() {
         tileFetcher: (_, _, _) => Completer<Uint8List>().future,
       ),
     ))));
-    await tester.tap(find.byIcon(Icons.add));
+    await tester.tap(find.bySemanticsLabel('Zoom in'));
     // The map's double-tap recognizer resolves the tap arena first.
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pump();

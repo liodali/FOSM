@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:fosm/src/api/map_polygon.dart';
 import 'package:fosm/src/api/tile_manager.dart';
@@ -13,18 +13,27 @@ import 'package:fosm/src/view/shape_geometry_cache.dart';
 /// cached world coordinates and polygons whose outer bounds cannot reach
 /// the viewport are skipped before any projection or path work.
 class PolygonLayer extends StatelessWidget {
-  const PolygonLayer(
-      {super.key, required this.polygons, required this.manager, this.cache});
+  const PolygonLayer({
+    super.key,
+    required this.polygons,
+    required this.manager,
+    this.cache,
+  });
   final List<MapPolygon> polygons;
   final TileManager manager;
   final ShapeGeometryCache? cache;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-      child: CustomPaint(
-          size: Size.infinite,
-          painter: PolygonPainter(
-              polygons: polygons, manager: manager, cache: cache)));
+    child: CustomPaint(
+      size: Size.infinite,
+      painter: PolygonPainter(
+        polygons: polygons,
+        manager: manager,
+        cache: cache,
+      ),
+    ),
+  );
 }
 
 class PolygonPainter extends CustomPainter {
@@ -43,7 +52,8 @@ class PolygonPainter extends CustomPainter {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     final camera = cache == null ? null : ShapeCamera.of(manager);
-    final canCull = size.width.isFinite &&
+    final canCull =
+        size.width.isFinite &&
         size.height.isFinite &&
         size.width > 0 &&
         size.height > 0;
@@ -61,14 +71,18 @@ class PolygonPainter extends CustomPainter {
         // O(1) rejection from cached world bounds: fill and border pixels
         // stay within the border-outset-padded bounds, so a polygon whose
         // screen bounds miss the padded viewport paints nothing.
-        final ring =
-            GeometryTrace.sync('project', () => cache!.ring(polygon.points));
+        final ring = GeometryTrace.sync(
+          'project',
+          () => cache!.ring(polygon.points),
+        );
         if (!ring.projectable) continue;
         if (!_boundsReachViewport(camera, ring, viewport, polygon)) continue;
       }
 
       final outer = GeometryTrace.sync(
-          'project', () => projectRingCached(polygon.points, manager, cache));
+        'project',
+        () => projectRingCached(polygon.points, manager, cache),
+      );
       if (outer == null) continue;
 
       if (camera == null && viewport != null) {
@@ -81,7 +95,9 @@ class PolygonPainter extends CustomPainter {
       for (final hole in polygon.holes) {
         if (hole.length < 3) continue;
         final projected = GeometryTrace.sync(
-            'project', () => projectRingCached(hole, manager, cache));
+          'project',
+          () => projectRingCached(hole, manager, cache),
+        );
         if (projected == null) {
           valid = false;
           break;
@@ -95,12 +111,13 @@ class PolygonPainter extends CustomPainter {
         canvas.drawPath(path, Paint()..color = polygon.color);
         if (polygon.borderWidth > 0) {
           canvas.drawPath(
-              path,
-              Paint()
-                ..color = polygon.borderColor
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = polygon.borderWidth
-                ..strokeJoin = StrokeJoin.round);
+            path,
+            Paint()
+              ..color = polygon.borderColor
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = polygon.borderWidth
+              ..strokeJoin = StrokeJoin.round,
+          );
         }
       });
       debugPaintedPolygons++;
@@ -110,15 +127,22 @@ class PolygonPainter extends CustomPainter {
 
   /// Whether [ring]'s screen bounds can reach the viewport under the
   /// polygon's border outset (fill plus stroke, plus an antialiasing pixel).
-  bool _boundsReachViewport(ShapeCamera camera, CachedShapeRing ring,
-      Rect viewport, MapPolygon polygon) {
+  bool _boundsReachViewport(
+    ShapeCamera camera,
+    CachedShapeRing ring,
+    Rect viewport,
+    MapPolygon polygon,
+  ) {
     final bounds = camera.boundsToScreen(ring);
     if (!bounds.isFinite) return true;
     return bounds.overlaps(viewport.inflate(polygon.borderWidth / 2 + 1));
   }
 
   bool _offsetsReachViewport(
-      List<Offset> outer, Rect viewport, MapPolygon polygon) {
+    List<Offset> outer,
+    Rect viewport,
+    MapPolygon polygon,
+  ) {
     var minX = double.infinity;
     var minY = double.infinity;
     var maxX = double.negativeInfinity;
@@ -129,8 +153,12 @@ class PolygonPainter extends CustomPainter {
       if (point.dx > maxX) maxX = point.dx;
       if (point.dy > maxY) maxY = point.dy;
     }
-    return Rect.fromLTRB(minX, minY, maxX, maxY)
-        .overlaps(viewport.inflate(polygon.borderWidth / 2 + 1));
+    return Rect.fromLTRB(
+      minX,
+      minY,
+      maxX,
+      maxY,
+    ).overlaps(viewport.inflate(polygon.borderWidth / 2 + 1));
   }
 
   @override

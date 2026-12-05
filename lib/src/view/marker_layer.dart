@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+
+import 'package:fosm/src/api/map_ui_style.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/scheduler.dart';
 
@@ -290,14 +292,17 @@ class _MarkerLayerState extends State<MarkerLayer>
     // collection each frame, ask the manager's geographic index for the
     // entries inside the cull-padded viewport (insertion order), then
     // project just those from cached world coordinates.
-    final visibleEntries =
-        MarkerTrace.sync('query', () => _queryVisible(manager));
+    final visibleEntries = MarkerTrace.sync(
+      'query',
+      () => _queryVisible(manager),
+    );
     final visiblePositions = MarkerTrace.sync(
-        'project',
-        () => [
-              for (final entry in visibleEntries)
-                _screenFromWorld(entry.nx, entry.ny, manager),
-            ]);
+      'project',
+      () => [
+        for (final entry in visibleEntries)
+          _screenFromWorld(entry.nx, entry.ny, manager),
+      ],
+    );
 
     // Hide overlay of any marker that is currently grouped into a cluster.
     // Only checked while an overlay is open; early-exits on first match.
@@ -372,14 +377,18 @@ class _MarkerLayerState extends State<MarkerLayer>
   /// exact screen-space `_isVisible` test makes the final decision.
   (double, double, double, double) _visibleWorldRect(TileManager manager) {
     final worldTiles = math.pow(2.0, manager.zoom).toDouble();
-    final minTileX = manager.centerTileLng +
+    final minTileX =
+        manager.centerTileLng +
         (-_cullMargin - manager.centerCanvasX) / manager.renderedTileWidth;
-    final maxTileX = manager.centerTileLng +
+    final maxTileX =
+        manager.centerTileLng +
         (manager.width + _cullMargin - manager.centerCanvasX) /
             manager.renderedTileWidth;
-    final minTileY = manager.centerTileLat +
+    final minTileY =
+        manager.centerTileLat +
         (-_cullMargin - manager.centerCanvasY) / manager.renderedTileHeight;
-    final maxTileY = manager.centerTileLat +
+    final maxTileY =
+        manager.centerTileLat +
         (manager.height + _cullMargin - manager.centerCanvasY) /
             manager.renderedTileHeight;
     return (
@@ -559,7 +568,8 @@ class _MarkerLayerState extends State<MarkerLayer>
     // size (unmeasured markers fall back to the raw geographic anchor).
     Offset topLeft = position;
     if (size != null) {
-      topLeft = position +
+      topLeft =
+          position +
           Offset(translation.dx * size.width, translation.dy * size.height);
     }
 
@@ -570,23 +580,27 @@ class _MarkerLayerState extends State<MarkerLayer>
       case MarkerOverlayAnchor.above:
         pivot = size != null
             ? topLeft +
-                Offset(size.width / 2 + config.offset.dx, -config.offset.dy)
+                  Offset(size.width / 2 + config.offset.dx, -config.offset.dy)
             : position + Offset(config.offset.dx, -config.offset.dy);
         overlayAlignment = Alignment.bottomCenter;
         scaleAlignment = const Alignment(0, 1); // grows out of the marker
       case MarkerOverlayAnchor.below:
         pivot = size != null
             ? topLeft +
-                Offset(size.width / 2 + config.offset.dx,
-                    size.height + config.offset.dy)
+                  Offset(
+                    size.width / 2 + config.offset.dx,
+                    size.height + config.offset.dy,
+                  )
             : position + config.offset;
         overlayAlignment = Alignment.topCenter;
         scaleAlignment = const Alignment(0, -1);
       case MarkerOverlayAnchor.center:
         pivot = size != null
             ? topLeft +
-                Offset(size.width / 2 + config.offset.dx,
-                    size.height / 2 + config.offset.dy)
+                  Offset(
+                    size.width / 2 + config.offset.dx,
+                    size.height / 2 + config.offset.dy,
+                  )
             : position + config.offset;
         overlayAlignment = Alignment.center;
         scaleAlignment = Alignment.center;
@@ -681,18 +695,17 @@ class _DefaultClusterBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
+    final ui = MapUiStyle.of(context);
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: color,
+        color: ui.clusterColor,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
+        border: Border.all(color: ui.clusterBorderColor, width: 2),
         boxShadow: const [
           BoxShadow(
-            color: Colors.black26,
+            color: Color(0x42000000),
             blurRadius: 4,
             offset: Offset(0, 2),
           ),
@@ -701,8 +714,8 @@ class _DefaultClusterBadge extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         '$count',
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: ui.clusterTextColor,
           fontSize: 14,
           fontWeight: FontWeight.bold,
         ),

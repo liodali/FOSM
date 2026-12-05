@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:fosm/src/api/tile.dart';
 import 'package:fosm/src/common/utils.dart';
@@ -140,12 +140,21 @@ class RenderCanvasOSM extends CustomPainter {
         if (image != null) {
           if (tile!.isPreview) {
             canvas.drawImageRect(
-                image,
-                ui.Rect.fromLTWH(
-                    0, 0, image.width.toDouble(), image.height.toDouble()),
-                ui.Rect.fromLTWH(tileCanvasX, tileCanvasY,
-                    tileWidth * tileScale, tileHeight * tileScale),
-                _imagePaint);
+              image,
+              ui.Rect.fromLTWH(
+                0,
+                0,
+                image.width.toDouble(),
+                image.height.toDouble(),
+              ),
+              ui.Rect.fromLTWH(
+                tileCanvasX,
+                tileCanvasY,
+                tileWidth * tileScale,
+                tileHeight * tileScale,
+              ),
+              _imagePaint,
+            );
           } else if (fitImagesToTile && image.width != tileWidth) {
             // Vector capture above the tile-space resolution: map natural
             // pixels onto the cell rect uniformly (scale then draw at
@@ -159,7 +168,10 @@ class RenderCanvasOSM extends CustomPainter {
             canvas.restore();
           } else if (tileScale == 1) {
             canvas.drawImage(
-                image, Offset(tileCanvasX, tileCanvasY), _imagePaint);
+              image,
+              Offset(tileCanvasX, tileCanvasY),
+              _imagePaint,
+            );
           } else {
             canvas.save();
             canvas.translate(tileCanvasX, tileCanvasY);
@@ -169,18 +181,23 @@ class RenderCanvasOSM extends CustomPainter {
           }
         } else if (paintPlaceholders) {
           drawPlaceholder(
-              canvas,
-              (tileLngIndex + tileLatIndex) % 2 == 0,
-              tileCanvasX,
-              tileCanvasY,
-              tileWidth * tileScale,
-              tileHeight * tileScale);
+            canvas,
+            (tileLngIndex + tileLatIndex) % 2 == 0,
+            tileCanvasX,
+            tileCanvasY,
+            tileWidth * tileScale,
+            tileHeight * tileScale,
+          );
         }
       }
     }
     if (VectorSpanLog.enabled) {
-      VectorSpanLog.record('paint.grid', null, spanStart,
-          VectorSpanLog.nowUs() - spanStart);
+      VectorSpanLog.record(
+        'paint.grid',
+        null,
+        spanStart,
+        VectorSpanLog.nowUs() - spanStart,
+      );
     }
   }
 
@@ -192,15 +209,22 @@ class RenderCanvasOSM extends CustomPainter {
   /// by default). On a device the picture replay below cost about 150 us per
   /// tile against about 6 us for an image draw, and dominated the grid
   /// repaint.
-  static void drawPlaceholder(ui.Canvas canvas, bool darkTopLeft, double x,
-      double y, double width, double height) {
+  static void drawPlaceholder(
+    ui.Canvas canvas,
+    bool darkTopLeft,
+    double x,
+    double y,
+    double width,
+    double height,
+  ) {
     final checker = placeholderImage ? _checkerImage(darkTopLeft) : null;
     if (checker != null) {
       canvas.drawImageRect(
-          checker,
-          ui.Rect.fromLTWH(0, 0, tileWidth.toDouble(), tileHeight.toDouble()),
-          ui.Rect.fromLTWH(x, y, width, height),
-          _checkerImagePaint);
+        checker,
+        ui.Rect.fromLTWH(0, 0, tileWidth.toDouble(), tileHeight.toDouble()),
+        ui.Rect.fromLTWH(x, y, width, height),
+        _checkerImagePaint,
+      );
       return;
     }
     // Reusable checkerboard placeholder: a single picture replay per missing
@@ -222,9 +246,10 @@ class RenderCanvasOSM extends CustomPainter {
   /// most 14/255 per channel at fractional offsets. Revert per build with
   /// `--dart-define=fosm.gridPlaceholderImage=false`. Non-const so tests can
   /// toggle it.
-  static bool placeholderImage =
-      const bool.fromEnvironment('fosm.gridPlaceholderImage',
-          defaultValue: true);
+  static bool placeholderImage = const bool.fromEnvironment(
+    'fosm.gridPlaceholderImage',
+    defaultValue: true,
+  );
 
   static final Paint _checkerImagePaint = Paint()
     ..filterQuality = FilterQuality.none;
@@ -240,8 +265,8 @@ class RenderCanvasOSM extends CustomPainter {
     final cached = darkTopLeft ? _checkerImageEven : _checkerImageOdd;
     if (cached != null) return cached;
     try {
-      final image =
-          checkerPicture(darkTopLeft).toImageSync(tileWidth, tileHeight);
+      final image = checkerPicture(darkTopLeft)
+          .toImageSync(tileWidth, tileHeight);
       if (darkTopLeft) {
         _checkerImageEven = image;
       } else {

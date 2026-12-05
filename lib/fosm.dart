@@ -16,6 +16,7 @@ export 'package:fosm/src/api/map_load_state.dart'
         TileLoadException,
         TileFailureKind;
 export 'package:fosm/src/api/map_polyline.dart';
+export 'package:fosm/src/api/map_ui_style.dart';
 export 'package:fosm/src/api/map_polygon.dart';
 export 'package:fosm/src/api/marker.dart';
 export 'package:fosm/src/api/marker_cluster.dart';
@@ -35,6 +36,7 @@ export 'package:fosm/src/isolate/tile_transport.dart'
     show TileHttpTransport, transportTimeout, ignoreTransportErrors;
 export 'package:fosm/src/vector/style/style_loader.dart'
     show VectorMapStyle, openFreeMapLiberty;
-export 'package:fosm/src/vector/render/vector_trace.dart' show VectorSpanLog, VectorSpan;
+export 'package:fosm/src/vector/render/vector_trace.dart'
+    show VectorSpanLog, VectorSpan;
 export 'package:fosm/src/vector/render/vector_dash_diagnostics.dart'
     show VectorDashDiagnostics;

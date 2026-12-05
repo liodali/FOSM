@@ -89,14 +89,14 @@ void main() {
     final states = <MapLocationFollowState>[];
     await _mount(tester, locations, camera, zoom: 10.25, onFollow: states.add);
     expect(camera.center, _origin);
-    expect(find.byTooltip('Waiting for location'), findsOneWidget);
+    expect(find.bySemanticsLabel('Waiting for location'), findsOneWidget);
     locations.updateLocation(_a);
     await _flush(tester);
     expect(camera.center, _a.point);
     expect(camera.fractionalZoom, 10.25);
     expect(states, [MapLocationFollowState.following]);
     expect(camera.locationFollowState, MapLocationFollowState.following);
-    expect(find.byTooltip('Following location'), findsOneWidget);
+    expect(find.bySemanticsLabel('Following location'), findsOneWidget);
     await _dispose(tester, locations, camera);
   });
 
@@ -192,8 +192,8 @@ void main() {
     locations.updateLocation(_b);
     await _flush(tester);
     expect(camera.center, panned);
-    expect(find.byTooltip('Recenter and follow location'), findsOneWidget);
-    await tester.tap(find.byTooltip('Recenter and follow location'));
+    expect(find.bySemanticsLabel('Recenter and follow location'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Recenter and follow location'));
     await tester.pump(const Duration(milliseconds: 350));
     await _flush(tester);
     expect(locations.isFollowing, isTrue);
@@ -324,7 +324,7 @@ void main() {
     source.addError(StateError('GPS unavailable'));
     await _flush(tester);
     expect(find.bySemanticsLabel('Last known location'), findsOneWidget);
-    expect(find.byTooltip('Location unavailable'), findsOneWidget);
+    expect(find.bySemanticsLabel('Location unavailable'), findsOneWidget);
     source.add(_b);
     await _flush(tester);
     expect(camera.center, _b.point);

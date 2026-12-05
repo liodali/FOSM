@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:fosm/src/api/tile_manager.dart';
 import 'package:fosm/src/view/render.dart';
@@ -40,7 +40,12 @@ class _FallbackDraw {
 /// the region retires.
 class _FallbackRegion {
   _FallbackRegion(
-      this.cellKey, this.base, this.refinements, this.sourceKeys, this.release);
+    this.cellKey,
+    this.base,
+    this.refinements,
+    this.sourceKeys,
+    this.release,
+  );
 
   final String cellKey;
 
@@ -285,7 +290,10 @@ class ZoomFallbackCoverage {
   /// ancestor crop as a full-cell base, then descendant refinement on
   /// top. Returns `null` when nothing retained covers the cell.
   _FallbackRegion? _buildRegion(
-      TileManager manager, String cellKey, _TileCoord cell) {
+    TileManager manager,
+    String cellKey,
+    _TileCoord cell,
+  ) {
     final z = manager.zoom;
     final sourceKeys = <String>{};
 
@@ -299,7 +307,11 @@ class ZoomFallbackCoverage {
       base = _FallbackDraw(
         source,
         Rect.fromLTWH(
-            (cell.x % span) * unit, (cell.y % span) * unit, unit, unit),
+          (cell.x % span) * unit,
+          (cell.y % span) * unit,
+          unit,
+          unit,
+        ),
         const Rect.fromLTWH(0, 0, 1, 1),
       );
       sourceKeys.add(source.key);
@@ -310,13 +322,27 @@ class ZoomFallbackCoverage {
     // draw budget covers base plus refinements together.
     final refinements = <_FallbackDraw>[];
     final budget = maxDrawsPerRegion - (base == null ? 0 : 1);
-    _refineWithChildren(manager, z, cell.x, cell.y,
-        const Rect.fromLTWH(0, 0, 1, 1), 0, refinements, sourceKeys, budget);
+    _refineWithChildren(
+      manager,
+      z,
+      cell.x,
+      cell.y,
+      const Rect.fromLTWH(0, 0, 1, 1),
+      0,
+      refinements,
+      sourceKeys,
+      budget,
+    );
     _refineWithCarriedDescendants(z, cell, refinements, sourceKeys, budget);
 
     if (base == null && refinements.isEmpty) return null;
-    return _FallbackRegion(cellKey, base, refinements, sourceKeys,
-        manager.pinRenderedImages(sourceKeys));
+    return _FallbackRegion(
+      cellKey,
+      base,
+      refinements,
+      sourceKeys,
+      manager.pinRenderedImages(sourceKeys),
+    );
   }
 
   static int _wrappedX(int z, int x) {
@@ -362,7 +388,10 @@ class ZoomFallbackCoverage {
   /// window ([maxAncestorLevels]), then the deepest carried source whose
   /// footprint contains the cell, however many levels down it sits.
   (_FallbackSource, int)? _nearestAncestor(
-      TileManager manager, int z, _TileCoord cell) {
+    TileManager manager,
+    int z,
+    _TileCoord cell,
+  ) {
     for (var level = 1; level <= maxAncestorLevels; level++) {
       final ancestorZoom = z - level;
       if (ancestorZoom < 0) break;
@@ -387,31 +416,46 @@ class ZoomFallbackCoverage {
   }
 
   void _refineWithChildren(
-      TileManager manager,
-      int z,
-      int x,
-      int y,
-      Rect unit,
-      int depth,
-      List<_FallbackDraw> refinements,
-      Set<String> sourceKeys,
-      int budget) {
+    TileManager manager,
+    int z,
+    int x,
+    int y,
+    Rect unit,
+    int depth,
+    List<_FallbackDraw> refinements,
+    Set<String> sourceKeys,
+    int budget,
+  ) {
     if (depth >= maxChildDepth) return;
     for (var i = 0; i < 2; i++) {
       for (var j = 0; j < 2; j++) {
         if (refinements.length >= budget) return;
         final cx = 2 * x + i;
         final cy = 2 * y + j;
-        final quadrant = Rect.fromLTWH(unit.left + i * unit.width / 2,
-            unit.top + j * unit.height / 2, unit.width / 2, unit.height / 2);
+        final quadrant = Rect.fromLTWH(
+          unit.left + i * unit.width / 2,
+          unit.top + j * unit.height / 2,
+          unit.width / 2,
+          unit.height / 2,
+        );
         final entry = _imageFor(manager, z + 1, cx, cy);
         if (entry != null) {
           refinements.add(
-              _FallbackDraw(entry, const Rect.fromLTWH(0, 0, 1, 1), quadrant));
+            _FallbackDraw(entry, const Rect.fromLTWH(0, 0, 1, 1), quadrant),
+          );
           sourceKeys.add(entry.key);
         } else {
-          _refineWithChildren(manager, z + 1, cx, cy, quadrant, depth + 1,
-              refinements, sourceKeys, budget);
+          _refineWithChildren(
+            manager,
+            z + 1,
+            cx,
+            cy,
+            quadrant,
+            depth + 1,
+            refinements,
+            sourceKeys,
+            budget,
+          );
         }
       }
     }
@@ -422,28 +466,42 @@ class ZoomFallbackCoverage {
   /// refine a z9 cell directly. Both rectangles are clamped to their actual
   /// intersection, so a partially overlapping source never stretches into
   /// geography it does not depict.
-  void _refineWithCarriedDescendants(int z, _TileCoord cell,
-      List<_FallbackDraw> refinements, Set<String> sourceKeys, int budget) {
+  void _refineWithCarriedDescendants(
+    int z,
+    _TileCoord cell,
+    List<_FallbackDraw> refinements,
+    Set<String> sourceKeys,
+    int budget,
+  ) {
     final carry = _carrySources;
     if (carry == null || carry.isEmpty || z > 30) return;
-    final candidates = carry.values
-        .where((source) =>
-            source.z > z && source.z <= 30 && !sourceKeys.contains(source.key))
-        .toList()
-      // Coarser imagery first; sharper descendants overlay it. Key order
-      // makes the bounded draw selection deterministic.
-      ..sort((a, b) {
-        final byZoom = a.z.compareTo(b.z);
-        return byZoom != 0 ? byZoom : a.key.compareTo(b.key);
-      });
+    final candidates =
+        carry.values
+            .where(
+              (source) =>
+                  source.z > z &&
+                  source.z <= 30 &&
+                  !sourceKeys.contains(source.key),
+            )
+            .toList()
+          // Coarser imagery first; sharper descendants overlay it. Key order
+          // makes the bounded draw selection deterministic.
+          ..sort((a, b) {
+            final byZoom = a.z.compareTo(b.z);
+            return byZoom != 0 ? byZoom : a.key.compareTo(b.key);
+          });
     final cellX = _wrappedX(z, cell.x);
     const cellUnit = Rect.fromLTWH(0, 0, 1, 1);
     for (final source in candidates) {
       if (refinements.length >= budget) return;
       final span = 1 << (source.z - z);
       final unit = 1.0 / span;
-      final sourceUnit = Rect.fromLTWH((source.x - cellX * span) * unit,
-          (source.y - cell.y * span) * unit, unit, unit);
+      final sourceUnit = Rect.fromLTWH(
+        (source.x - cellX * span) * unit,
+        (source.y - cell.y * span) * unit,
+        unit,
+        unit,
+      );
       final dstUnit = sourceUnit.intersect(cellUnit);
       if (dstUnit.isEmpty) continue;
       final srcUnit = Rect.fromLTRB(
@@ -474,11 +532,17 @@ class ZoomFallbackCoverage {
         .toList(growable: false);
     _transitionSources = [
       for (final tile in loaded)
-        _FallbackSource(tile.index, tile.sourceTile!, z,
-            _wrappedX(z, tile.lngIndex), tile.latIndex),
+        _FallbackSource(
+          tile.index,
+          tile.sourceTile!,
+          z,
+          _wrappedX(z, tile.lngIndex),
+          tile.latIndex,
+        ),
     ];
-    _transitionRelease =
-        manager.pinRenderedImages(loaded.map((tile) => tile.index));
+    _transitionRelease = manager.pinRenderedImages(
+      loaded.map((tile) => tile.index),
+    );
   }
 
   /// Releases every region. Used by camera commands and teardown paths
@@ -551,11 +615,11 @@ class ZoomFallbackPainter extends CustomPainter {
     required this.coverage,
     required this.manager,
     this.blurSigma = 0.0,
-  })  : revision = manager.revision,
-        canvasX = manager.leftColumnTilesCanvasX,
-        canvasY = manager.topRowTilesCanvasY,
-        tileScale = manager.zoomScale,
-        version = coverage.version;
+  }) : revision = manager.revision,
+       canvasX = manager.leftColumnTilesCanvasX,
+       canvasY = manager.topRowTilesCanvasY,
+       tileScale = manager.zoomScale,
+       version = coverage.version;
 
   final ZoomFallbackCoverage coverage;
   final TileManager manager;
@@ -578,8 +642,10 @@ class ZoomFallbackPainter extends CustomPainter {
   Paint _layerPaint() {
     final paint = Paint();
     if (blurSigma > 0.1) {
-      paint.imageFilter =
-          ui.ImageFilter.blur(sigmaX: blurSigma, sigmaY: blurSigma);
+      paint.imageFilter = ui.ImageFilter.blur(
+        sigmaX: blurSigma,
+        sigmaY: blurSigma,
+      );
     }
     return paint;
   }
@@ -615,12 +681,13 @@ class ZoomFallbackPainter extends CustomPainter {
         // Checkerboard placeholder, same parity rule and draw path as the
         // grid painter.
         RenderCanvasOSM.drawPlaceholder(
-            canvas,
-            (tile.lngIndex + tile.latIndex) % 2 == 0,
-            cellX,
-            cellY,
-            tileW,
-            tileH);
+          canvas,
+          (tile.lngIndex + tile.latIndex) % 2 == 0,
+          cellX,
+          cellY,
+          tileW,
+          tileH,
+        );
 
         final region = coverage._region(tile.index);
         if (region == null) continue;
@@ -628,7 +695,15 @@ class ZoomFallbackPainter extends CustomPainter {
         final base = region.base;
         if (base != null) {
           _drawFallbackImage(
-              canvas, base, cellX, cellY, tileW, tileH, layerPaint, false);
+            canvas,
+            base,
+            cellX,
+            cellY,
+            tileW,
+            tileH,
+            layerPaint,
+            false,
+          );
         }
         for (final draw in region.refinements) {
           // Isolation is unconditional: a refinement may overlap not only
@@ -636,14 +711,26 @@ class ZoomFallbackPainter extends CustomPainter {
           // are emitted first). Its transparent pixels must reveal the
           // plain background, never any older imagery underneath.
           _drawFallbackImage(
-              canvas, draw, cellX, cellY, tileW, tileH, layerPaint, true);
+            canvas,
+            draw,
+            cellX,
+            cellY,
+            tileW,
+            tileH,
+            layerPaint,
+            true,
+          );
         }
       }
     }
     if (VectorSpanLog.enabled) {
-      VectorSpanLog.record('paint.fallback', null, spanStart,
-          VectorSpanLog.nowUs() - spanStart,
-          source: blurSigma > 0.1 ? 'blur' : 'plain');
+      VectorSpanLog.record(
+        'paint.fallback',
+        null,
+        spanStart,
+        VectorSpanLog.nowUs() - spanStart,
+        source: blurSigma > 0.1 ? 'blur' : 'plain',
+      );
     }
   }
 
@@ -662,14 +749,15 @@ class ZoomFallbackPainter extends CustomPainter {
   /// filtered image above it can therefore never reveal older imagery
   /// beneath the footprint.
   void _drawFallbackImage(
-      Canvas canvas,
-      _FallbackDraw draw,
-      double cellX,
-      double cellY,
-      double tileW,
-      double tileH,
-      Paint layerPaint,
-      bool isolateEarlierDraws) {
+    Canvas canvas,
+    _FallbackDraw draw,
+    double cellX,
+    double cellY,
+    double tileW,
+    double tileH,
+    Paint layerPaint,
+    bool isolateEarlierDraws,
+  ) {
     final image = draw.image;
     final src = Rect.fromLTRB(
       draw.srcUnit.left * image.width,
