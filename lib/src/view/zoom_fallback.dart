@@ -1,6 +1,6 @@
 import 'dart:ui' as ui;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:fosm/src/api/tile_manager.dart';
 import 'package:fosm/src/view/render.dart';

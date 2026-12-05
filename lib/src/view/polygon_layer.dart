@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
 import 'package:fosm/src/api/map_polygon.dart';
 import 'package:fosm/src/api/tile_manager.dart';
