@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/logo/fosm_logo.svg" alt="FOSM logo" width="160">
+</p>
+
 # FOSM - Flutter OpenStreetMap
 
 A high-performance Flutter map library with native raster and vector tile rendering, featuring OpenFreeMap integration, persistent background isolates, and advanced performance optimizations.
