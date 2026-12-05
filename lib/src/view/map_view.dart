@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/physics.dart';
@@ -42,6 +42,8 @@ import 'package:fosm/src/view/shape_geometry.dart';
 import 'package:fosm/src/view/shape_geometry_cache.dart';
 import 'package:fosm/src/view/render.dart';
 import 'package:fosm/src/view/zoom_fallback.dart';
+import 'package:fosm/src/api/map_ui_style.dart';
+import 'package:fosm/src/view/control_painters.dart';
 import 'package:fosm/src/view/zoom_controls.dart';
 import 'package:fosm/src/view/scale_bar.dart';
 import 'package:fosm/src/view/location_control.dart';
@@ -1004,6 +1006,11 @@ class MapView extends StatefulWidget {
   final MapErrorBuilder? errorBuilder;
   final ValueChanged<MapTileFailure>? onTileError;
 
+  /// Colors of the built-in overlays: zoom and recenter controls, default
+  /// cluster badges, the user-location dot, the scale bar, the default
+  /// error panel and the attribution label. See [MapUiStyle].
+  final MapUiStyle uiStyle;
+
   const MapView({
     super.key,
     required this.latLng,
@@ -1053,6 +1060,7 @@ class MapView extends StatefulWidget {
     this.loadingBuilder,
     this.errorBuilder,
     this.onTileError,
+    this.uiStyle = const MapUiStyle(),
   }) : assert(maxRenderedCacheBytes == null || maxRenderedCacheBytes >= 0),
        assert(scaleBarMaxWidth > 0 && scaleBarMaxWidth < double.infinity),
        assert(
@@ -3144,60 +3152,71 @@ class _MapViewState extends State<MapView>
         return widget.errorBuilder!(context, state, _loadVectorStyle);
       }
       return ColoredBox(
-        color: Colors.grey.shade200,
+        color: widget.uiStyle.placeholderColor,
         child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, color: Colors.black54),
-              const SizedBox(height: 8),
-              Text(
-                'Failed to load map style',
-                style: TextStyle(color: Colors.grey.shade700),
-              ),
-              _retryButton(_loadVectorStyle),
-            ],
-          ),
+          child: _errorPanel('Failed to load map style', _loadVectorStyle),
         ),
       );
     }
-    if (widget.loadingBuilder != null) {
-      return widget.loadingBuilder!(context, state);
-    }
-    return const ColoredBox(
-      color: Color(0xFFF5F5F5),
-      child: Center(
-        child: CircularProgressIndicator(strokeWidth: 2),
+    // No built-in spinner: the map shows its plain background until the
+    // style resolves, unless the host supplies [MapView.loadingBuilder].
+    return widget.loadingBuilder?.call(context, state) ??
+        ColoredBox(color: widget.uiStyle.placeholderColor);
+  }
+
+  /// Plain-widget error message with a "Retry" tap target, used when the
+  /// host gives no [MapView.errorBuilder].
+  Widget _errorPanel(String message, VoidCallback retry) {
+    final ui = widget.uiStyle;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: ui.controlBackgroundColor,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: controlShadow(ui.controlShadowColor),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: ui.controlForegroundColor,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            ControlButton(
+              label: 'Retry',
+              onTap: retry,
+              size: 40,
+              child: SizedBox(
+                width: 56,
+                child: Center(
+                  child: Text(
+                    'Retry',
+                    style: TextStyle(
+                      color: ui.accentColor,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
-
-  Widget _retryButton(VoidCallback retry) => Material(
-    type: MaterialType.transparency,
-    child: TextButton(onPressed: retry, child: const Text('Retry')),
-  );
 
   Widget _tileErrorOverlay(MapLoadState state, VoidCallback retry) => Align(
     alignment: Alignment.topLeft,
     child: Padding(
       padding: const EdgeInsets.all(12),
-      child: Material(
-        color: Theme.of(context).colorScheme.surface,
-        elevation: 2,
-        borderRadius: BorderRadius.circular(8),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off, size: 20),
-              const SizedBox(width: 8),
-              const Flexible(child: Text('Some map tiles could not load')),
-              _retryButton(retry),
-            ],
-          ),
-        ),
-      ),
+      child: _errorPanel('Some map tiles could not load', retry),
     ),
   );
 
@@ -3442,7 +3461,10 @@ class _MapViewState extends State<MapView>
   Widget build(BuildContext context) {
     MapView.debugBuildCount++;
     if (widget.vectorStyle != null && _vectorRuntime == null) {
-      return _buildStylePlaceholder();
+      return MapUiStyleScope(
+        style: widget.uiStyle,
+        child: _buildStylePlaceholder(),
+      );
     }
 
     return LayoutBuilder(
@@ -3749,14 +3771,14 @@ class _MapViewState extends State<MapView>
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: widget.uiStyle.attributionBackgroundColor,
                           borderRadius: BorderRadius.circular(2),
                         ),
                         child: Text(
                           runtime.loaded.attribution,
                           style: TextStyle(
                             fontSize: 9,
-                            color: Colors.black.withValues(alpha: 0.6),
+                            color: widget.uiStyle.attributionTextColor,
                           ),
                         ),
                       ),
@@ -3775,7 +3797,7 @@ class _MapViewState extends State<MapView>
             VectorSpanLog.nowUs() - viewBuildStart,
           );
         }
-        return tree;
+        return MapUiStyleScope(style: widget.uiStyle, child: tree);
       },
     );
   }
