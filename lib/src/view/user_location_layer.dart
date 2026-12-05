@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+
+import 'package:fosm/src/api/map_ui_style.dart';
 
 import 'package:fosm/src/api/map_location.dart';
 import 'package:fosm/src/api/geo_point.dart';
@@ -28,7 +30,8 @@ class UserLocationLayer extends StatelessWidget {
         longitude: location.point.longitude,
       ),
     );
-    final color = stale ? Colors.grey : const Color(0xff1976d2);
+    final ui = MapUiStyle.of(context);
+    final color = stale ? ui.userLocationStaleColor : ui.userLocationColor;
     final label = stale ? 'Last known location' : 'Current location';
     return IgnorePointer(
       child: Stack(
@@ -60,7 +63,11 @@ class UserLocationLayer extends StatelessWidget {
               child: Semantics(
                 label: label,
                 child: CustomPaint(
-                  painter: _PositionPainter(color, location.bearing),
+                  painter: _PositionPainter(
+                    color,
+                    location.bearing,
+                    ui.userLocationBorderColor,
+                  ),
                 ),
               ),
             ),
@@ -112,9 +119,10 @@ class _AccuracyPainter extends CustomPainter {
 }
 
 class _PositionPainter extends CustomPainter {
-  const _PositionPainter(this.color, this.bearing);
+  const _PositionPainter(this.color, this.bearing, this.borderColor);
   final Color color;
   final double? bearing;
+  final Color borderColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -133,11 +141,13 @@ class _PositionPainter extends CustomPainter {
       );
       canvas.restore();
     }
-    canvas.drawCircle(center, 9, Paint()..color = Colors.white);
+    canvas.drawCircle(center, 9, Paint()..color = borderColor);
     canvas.drawCircle(center, 6, Paint()..color = color);
   }
 
   @override
   bool shouldRepaint(_PositionPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.bearing != bearing;
+      oldDelegate.color != color ||
+      oldDelegate.bearing != bearing ||
+      oldDelegate.borderColor != borderColor;
 }

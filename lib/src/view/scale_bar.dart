@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+
+import 'package:fosm/src/api/map_ui_style.dart';
 
 import 'package:fosm/src/common/scale_bar_metrics.dart';
 
@@ -46,6 +48,7 @@ class MapScaleBar extends StatelessWidget {
             if (width < 24 || constraints.maxHeight < height) {
               return const SizedBox.shrink();
             }
+            final ui = MapUiStyle.of(context);
             final scale = calculateScaleBar(
               latitude: latitude,
               zoom: zoom,
@@ -62,7 +65,7 @@ class MapScaleBar extends StatelessWidget {
                     width: width + 12,
                     padding: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
+                      color: ui.scaleBarBackgroundColor,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Column(
@@ -72,17 +75,17 @@ class MapScaleBar extends StatelessWidget {
                           scale.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             height: 1.2,
-                            color: Colors.black87,
+                            color: ui.scaleBarColor,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                         const SizedBox(height: 4),
                         CustomPaint(
                           size: Size(scale.width, 6),
-                          painter: const _RulerPainter(),
+                          painter: _RulerPainter(ui.scaleBarColor),
                         ),
                       ],
                     ),
@@ -98,7 +101,8 @@ class MapScaleBar extends StatelessWidget {
 }
 
 class _RulerPainter extends CustomPainter {
-  const _RulerPainter();
+  const _RulerPainter(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -110,12 +114,12 @@ class _RulerPainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = Colors.black87
+        ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.5,
     );
   }
 
   @override
-  bool shouldRepaint(_RulerPainter oldDelegate) => false;
+  bool shouldRepaint(_RulerPainter oldDelegate) => oldDelegate.color != color;
 }

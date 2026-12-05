@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
+
+import 'package:fosm/src/api/map_ui_style.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/scheduler.dart';
 
@@ -693,18 +695,17 @@ class _DefaultClusterBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.primary;
+    final ui = MapUiStyle.of(context);
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: color,
+        color: ui.clusterColor,
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.white, width: 2),
+        border: Border.all(color: ui.clusterBorderColor, width: 2),
         boxShadow: const [
           BoxShadow(
-            color: Colors.black26,
+            color: Color(0x42000000),
             blurRadius: 4,
             offset: Offset(0, 2),
           ),
@@ -713,8 +714,8 @@ class _DefaultClusterBadge extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         '$count',
-        style: const TextStyle(
-          color: Colors.white,
+        style: TextStyle(
+          color: ui.clusterTextColor,
           fontSize: 14,
           fontWeight: FontWeight.bold,
         ),
