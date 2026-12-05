@@ -280,7 +280,7 @@ void main() {
       await _pumpMap(tester, onZoomChanged: zoomLog.add);
       await tester.pumpAndSettle(const Duration(seconds: 1));
 
-      await tester.tap(find.byIcon(Icons.remove));
+      await tester.tap(find.bySemanticsLabel('Zoom out'));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
