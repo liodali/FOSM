@@ -2,8 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart'
-    show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
@@ -50,9 +49,14 @@ import 'package:fosm/src/view/user_location_layer.dart';
 import 'package:fosm/src/api/map_location_controller.dart';
 
 typedef MapLoadingBuilder = Widget Function(
-    BuildContext context, MapLoadState state);
+  BuildContext context,
+  MapLoadState state,
+);
 typedef MapErrorBuilder = Widget Function(
-    BuildContext context, MapLoadState state, VoidCallback retry);
+  BuildContext context,
+  MapLoadState state,
+  VoidCallback retry,
+);
 
 /// Captures a snapshot of the tile grid geometry and tiles for rendering
 /// an "old zoom" overlay during the scale transition.
@@ -105,25 +109,25 @@ class _GridSnapshot {
   });
 
   factory _GridSnapshot.from(TileManager m) => _GridSnapshot(
-        horizontalTileCount: m.horizontalTileCount,
-        verticalTileCount: m.verticalTileCount,
-        leftColumnTilesLngIndex: m.leftColumnTilesLngIndex,
-        topRowTilesLatIndex: m.topRowTilesLatIndex,
-        leftColumnTilesCanvasX: m.leftColumnTilesCanvasX,
-        topRowTilesCanvasY: m.topRowTilesCanvasY,
-        tiles: List<Tile>.from(m.renderTiles),
-        revision: m.revision,
-        releaseImages: m.retainSnapshot(m.renderTiles),
-        cameraZoom: m.cameraZoom,
-        tileScale: m.zoomScale,
-        zoom: m.zoom,
-        sourceCenterTileLng: m.centerTileLng,
-        sourceCenterTileLat: m.centerTileLat,
-        sourceCenterCanvasX: m.centerCanvasX,
-        sourceCenterCanvasY: m.centerCanvasY,
-        anchorTileLng: m.centerTileLng,
-        anchorTileLat: m.centerTileLat,
-      );
+    horizontalTileCount: m.horizontalTileCount,
+    verticalTileCount: m.verticalTileCount,
+    leftColumnTilesLngIndex: m.leftColumnTilesLngIndex,
+    topRowTilesLatIndex: m.topRowTilesLatIndex,
+    leftColumnTilesCanvasX: m.leftColumnTilesCanvasX,
+    topRowTilesCanvasY: m.topRowTilesCanvasY,
+    tiles: List<Tile>.from(m.renderTiles),
+    revision: m.revision,
+    releaseImages: m.retainSnapshot(m.renderTiles),
+    cameraZoom: m.cameraZoom,
+    tileScale: m.zoomScale,
+    zoom: m.zoom,
+    sourceCenterTileLng: m.centerTileLng,
+    sourceCenterTileLat: m.centerTileLat,
+    sourceCenterCanvasX: m.centerCanvasX,
+    sourceCenterCanvasY: m.centerCanvasY,
+    anchorTileLng: m.centerTileLng,
+    anchorTileLat: m.centerTileLat,
+  );
 }
 
 /// The old-grid overlay painted while a zoom animation plays.
@@ -460,11 +464,12 @@ class _GridLayerCapture {
   /// focal point stays fixed: the focal logic lives in the manager's
   /// live center, and the transform follows it.
   Matrix4 retainedScaleTransform(TileManager live) {
-    final ratio =
-        math.pow(2, live.cameraZoom - cameraZoom).toDouble();
-    final kx = (1 - ratio) * (viewportWidth / 2 + renderedTileWidth) +
+    final ratio = math.pow(2, live.cameraZoom - cameraZoom).toDouble();
+    final kx =
+        (1 - ratio) * (viewportWidth / 2 + renderedTileWidth) +
         (centerLng - live.centerTileLng) * live.renderedTileWidth;
-    final ky = (1 - ratio) * (viewportHeight / 2 + renderedTileHeight) +
+    final ky =
+        (1 - ratio) * (viewportHeight / 2 + renderedTileHeight) +
         (centerLat - live.centerTileLat) * live.renderedTileHeight;
     return Matrix4.identity()
       ..translateByDouble(kx, ky, 0, 1)
@@ -501,14 +506,14 @@ class GridLayerRecaptureStats {
   int flags = 0;
 
   Map<String, Object?> toJson() => {
-        'total': total,
-        'runtime': runtime,
-        'content': content,
-        'zoom': zoom,
-        'membership': membership,
-        'scale': scale,
-        'flags': flags,
-      };
+    'total': total,
+    'runtime': runtime,
+    'content': content,
+    'zoom': zoom,
+    'membership': membership,
+    'scale': scale,
+    'flags': flags,
+  };
 }
 
 /// How the old tile grid animates out during a zoom transition
@@ -649,20 +654,23 @@ class MapView extends StatefulWidget {
     required bool diagnosticOff,
     required bool web,
     required bool interacting,
-  }) =>
-      (diagnosticOff || web || interacting || vectorPayload) ? 0.0 : sigma;
+  }) => (diagnosticOff || web || interacting || vectorPayload) ? 0.0 : sigma;
 
   /// Plan-13 Phase E: the prepared zoom window ships enabled —
   /// `--dart-define=fosm.preparedZoomWindow=false` disables preparation
   /// app-wide. The manager-level default stays off so direct
   /// TileManager consumers opt in explicitly.
-  static const bool preparedWindowByDefine =
-      bool.fromEnvironment('fosm.preparedZoomWindow', defaultValue: true);
+  static const bool preparedWindowByDefine = bool.fromEnvironment(
+    'fosm.preparedZoomWindow',
+    defaultValue: true,
+  );
 
   /// Prepared window depth in zoom levels either side (1 = nearest
   /// levels only; 2 = the full rolling window).
-  static const int preparedWindowDepthByDefine =
-      int.fromEnvironment('fosm.preparedWindowDepth', defaultValue: 1);
+  static const int preparedWindowDepthByDefine = int.fromEnvironment(
+    'fosm.preparedWindowDepth',
+    defaultValue: 1,
+  );
 
   /// Counts [MapView] rebuilds. Test hook used to prove that several tile
   /// arrivals in one frame produce a single map update.
@@ -679,8 +687,10 @@ class MapView extends StatefulWidget {
   /// transform instead of redrawing every tile image. Disable with
   /// `--dart-define=fosm.gridLayer=false`; the static stays mutable for
   /// tests.
-  static const gridLayerByDefine =
-      bool.fromEnvironment('fosm.gridLayer', defaultValue: true);
+  static const gridLayerByDefine = bool.fromEnvironment(
+    'fosm.gridLayer',
+    defaultValue: true,
+  );
   static bool gridLayerEnabled = gridLayerByDefine;
 
   /// Plan-13 Phase B candidate: keep the captured grid raster in stable
@@ -701,8 +711,10 @@ class MapView extends StatefulWidget {
   /// `--dart-define=fosm.gridRetainedScale=false` restores the
   /// historical repaint-per-frame path. The static stays mutable for
   /// tests and the benchmark harness.
-  static const gridRetainedScaleByDefine =
-      bool.fromEnvironment('fosm.gridRetainedScale', defaultValue: true);
+  static const gridRetainedScaleByDefine = bool.fromEnvironment(
+    'fosm.gridRetainedScale',
+    defaultValue: true,
+  );
   static bool gridRetainedScaleEnabled = gridRetainedScaleByDefine;
 
   /// Vector zoom-softness diagnostic: keeps the plan-13 Phase B retained
@@ -717,8 +729,10 @@ class MapView extends StatefulWidget {
   /// Sharpness and frame cost are compared in
   /// `test/view/vector_zoom_softness_diagnostic_test.dart`; the static
   /// stays mutable for tests and the benchmark harness.
-  static const vectorRetainedScaleByDefine =
-      bool.fromEnvironment('fosm.vectorRetainedScale', defaultValue: true);
+  static const vectorRetainedScaleByDefine = bool.fromEnvironment(
+    'fosm.vectorRetainedScale',
+    defaultValue: true,
+  );
   static bool vectorRetainedScaleEnabled = vectorRetainedScaleByDefine;
 
   /// Vector payload rendered-image budget, used when the app leaves
@@ -754,8 +768,10 @@ class MapView extends StatefulWidget {
   /// sharp 607 / 123 ms and 1025 / 249 ms. Fast oscillating pinches are
   /// neutral (their first grid switch comes before one round trip), the
   /// pan and warm cases unchanged, UI p99 flat and no frame over 16.7 ms.
-  static const bool gesturePrefetchByDefine =
-      bool.fromEnvironment('fosm.gesturePrefetch', defaultValue: true);
+  static const bool gesturePrefetchByDefine = bool.fromEnvironment(
+    'fosm.gesturePrefetch',
+    defaultValue: true,
+  );
 
   /// Whether a payload prefetches along zoom gestures: vector only, raster
   /// keeps its behavior.
@@ -768,13 +784,17 @@ class MapView extends StatefulWidget {
   /// widths). Galaxy A33, 100 ms latency and a shared downlink: fixed 12 wide
   /// lanes were 20 to 100 % slower to clear the stale area than 6 / 2 wide
   /// ones at 2 and 8 Mbit/s, and faster on links with spare bandwidth.
-  static const bool adaptiveLanesByDefine =
-      bool.fromEnvironment('fosm.adaptiveLanes', defaultValue: true);
+  static const bool adaptiveLanesByDefine = bool.fromEnvironment(
+    'fosm.adaptiveLanes',
+    defaultValue: true,
+  );
 
   /// Aborts requests the camera has left when visible tiles wait for a lane
   /// slot (`--dart-define=fosm.cancelStaleLoads=true` enables).
-  static const bool cancelStaleLoadsByDefine =
-      bool.fromEnvironment('fosm.cancelStaleLoads', defaultValue: false);
+  static const bool cancelStaleLoadsByDefine = bool.fromEnvironment(
+    'fosm.cancelStaleLoads',
+    defaultValue: false,
+  );
 
   /// The lane budget for a payload: native vector payloads share one adaptive
   /// budget unless a `fosm.visibleLoads` / `fosm.backgroundLoads` define pins the
@@ -782,7 +802,8 @@ class MapView extends StatefulWidget {
   /// first-byte timing) keep fixed widths.
   @visibleForTesting
   static LaneBudget? resolvedLaneBudget({required bool vectorPayload}) {
-    final adaptive = vectorPayload &&
+    final adaptive =
+        vectorPayload &&
         !kIsWeb &&
         adaptiveLanesByDefine &&
         !TileManager.laneWidthPinned;
@@ -792,8 +813,9 @@ class MapView extends StatefulWidget {
   /// `--dart-define=fosm.initialLaneWidth=N` overrides the width the
   /// adaptive budget runs at before the link has been measured (the cold
   /// first wave) for measurement A/B runs (0 = shipped default 4).
-  static const int _initialLaneWidthDefine =
-      int.fromEnvironment('fosm.initialLaneWidth');
+  static const int _initialLaneWidthDefine = int.fromEnvironment(
+    'fosm.initialLaneWidth',
+  );
 
   /// One budget for every vector map in the process: the link is shared, so
   /// what one map measured is what the next one should start from. Galaxy A33
@@ -832,7 +854,6 @@ class MapView extends StatefulWidget {
   /// integer increments.
   static GridLayerRecaptureStats debugGridRecaptures =
       GridLayerRecaptureStats.zero();
-
 
   /// Counts zoom-transition starts. Test hook used to prove a multi-level
   /// pinch creates one transition rather than one per crossed integer zoom.
@@ -1032,12 +1053,16 @@ class MapView extends StatefulWidget {
     this.loadingBuilder,
     this.errorBuilder,
     this.onTileError,
-  })  : assert(maxRenderedCacheBytes == null || maxRenderedCacheBytes >= 0),
-        assert(scaleBarMaxWidth > 0 && scaleBarMaxWidth < double.infinity),
-        assert(fractionalZoom == null ||
-            (fractionalZoom >= 0 && fractionalZoom <= 30)),
-        assert(!(enableFractionalZoom || fractionalZoom != null) ||
-            (minZoom >= 0 && maxZoom <= 30));
+  }) : assert(maxRenderedCacheBytes == null || maxRenderedCacheBytes >= 0),
+       assert(scaleBarMaxWidth > 0 && scaleBarMaxWidth < double.infinity),
+       assert(
+         fractionalZoom == null ||
+             (fractionalZoom >= 0 && fractionalZoom <= 30),
+       ),
+       assert(
+         !(enableFractionalZoom || fractionalZoom != null) ||
+             (minZoom >= 0 && maxZoom <= 30),
+       );
 
   @override
   State<MapView> createState() => _MapViewState();
@@ -1121,12 +1146,15 @@ class _MapViewState extends State<MapView>
         return;
       }
       _lastFollowRevision = current.followRevision;
-      _moveTo(current.location!.point,
-          animate: widget.locationFollowAnimationDuration > Duration.zero &&
-              !MediaQuery.disableAnimationsOf(context),
-          duration: widget.locationFollowAnimationDuration,
-          curve: Curves.easeOut,
-          preserveLocationFollow: true);
+      _moveTo(
+        current.location!.point,
+        animate:
+            widget.locationFollowAnimationDuration > Duration.zero &&
+            !MediaQuery.disableAnimationsOf(context),
+        duration: widget.locationFollowAnimationDuration,
+        curve: Curves.easeOut,
+        preserveLocationFollow: true,
+      );
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -1140,20 +1168,25 @@ class _MapViewState extends State<MapView>
   /// defines override the pacing for measurement A/B captures; unset they
   /// reproduce the shipped pacing (2 ms slice native/wasm, 8 ms on JS web — see
   /// [TileWorkScheduler.defaultBudgetFor]).
-  final TileWorkScheduler? _tileWorkScheduler = TileWorkScheduler
-          .disabledByDefine
+  final TileWorkScheduler? _tileWorkScheduler =
+      TileWorkScheduler.disabledByDefine
       ? null
       : TileWorkScheduler(
           budget: const int.fromEnvironment('fosm.workBudgetMs') > 0
               ? Duration(
-                  milliseconds: const int.fromEnvironment('fosm.workBudgetMs'))
+                  milliseconds: const int.fromEnvironment('fosm.workBudgetMs'),
+                )
               : TileWorkScheduler.defaultBudgetFor(
-                  jsWeb: TileWorkScheduler.isJsWeb),
+                  jsWeb: TileWorkScheduler.isJsWeb,
+                ),
           maxImageStartsPerFrame: const int.fromEnvironment(
-              'fosm.imageStartsPerFrame',
-              defaultValue: 2),
-          maxActiveImages:
-              const int.fromEnvironment('fosm.activeImages', defaultValue: 2),
+            'fosm.imageStartsPerFrame',
+            defaultValue: 2,
+          ),
+          maxActiveImages: const int.fromEnvironment(
+            'fosm.activeImages',
+            defaultValue: 2,
+          ),
         );
 
   /// Cancels the opt-in periodic memory-attribution logger
@@ -1206,8 +1239,10 @@ class _MapViewState extends State<MapView>
     runtime.motionActive = true;
     _tileManager?.setMotionActive(true);
     _vectorResolutionTimer?.cancel();
-    _vectorResolutionTimer =
-        Timer(const Duration(milliseconds: 200), _settleVectorResolution);
+    _vectorResolutionTimer = Timer(
+      const Duration(milliseconds: 200),
+      _settleVectorResolution,
+    );
   }
 
   void _settleVectorResolution() {
@@ -1217,8 +1252,10 @@ class _MapViewState extends State<MapView>
         _panController != null ||
         (_fractionalController?.isAnimating ?? false) ||
         _isAnimating) {
-      _vectorResolutionTimer =
-          Timer(const Duration(milliseconds: 200), _settleVectorResolution);
+      _vectorResolutionTimer = Timer(
+        const Duration(milliseconds: 200),
+        _settleVectorResolution,
+      );
       return;
     }
     _vectorRuntime?.motionActive = false;
@@ -1307,9 +1344,11 @@ class _MapViewState extends State<MapView>
       _moveTo(latLng, animate: animate);
 
   @override
-  void fitBounds(LatLngBounds bounds,
-          {EdgeInsets padding = EdgeInsets.zero, bool animate = true}) =>
-      _fitBounds(bounds, padding: padding, animate: animate);
+  void fitBounds(
+    LatLngBounds bounds, {
+    EdgeInsets padding = EdgeInsets.zero,
+    bool animate = true,
+  }) => _fitBounds(bounds, padding: padding, animate: animate);
 
   // ── Scale gesture state ─────────────────────────────────────────────
   // Pan anchors are re-baselined after zoom steps because tile units change.
@@ -1366,8 +1405,11 @@ class _MapViewState extends State<MapView>
     super.initState();
     validateRequestTimeout(widget.requestTimeout);
     if (widget.locationFollowAnimationDuration.isNegative) {
-      throw ArgumentError.value(widget.locationFollowAnimationDuration,
-          'locationFollowAnimationDuration', 'must not be negative');
+      throw ArgumentError.value(
+        widget.locationFollowAnimationDuration,
+        'locationFollowAnimationDuration',
+        'must not be negative',
+      );
     }
     _currentZoom = (widget.fractionalZoom ?? widget.zoom).round();
     if (widget.vectorStyle != null) {
@@ -1405,8 +1447,7 @@ class _MapViewState extends State<MapView>
     // (an adopted worker was already taken out of _warmHttp, making this a
     // no-op for the success path).
     _warmHttp?.dispose();
-    final warm = _warmHttp =
-        _tileTransport == null ? HttpIsolate() : null;
+    final warm = _warmHttp = _tileTransport == null ? HttpIsolate() : null;
     try {
       final loaded = await loadVectorStyle(
         style,
@@ -1441,8 +1482,10 @@ class _MapViewState extends State<MapView>
           generation != _styleLoadGeneration) {
         return;
       }
-      _vectorError =
-          TileLoadException.from(error, fallback: TileFailureKind.style);
+      _vectorError = TileLoadException.from(
+        error,
+        fallback: TileFailureKind.style,
+      );
       if (warm != null && identical(_warmHttp, warm)) {
         warm.dispose();
         _warmHttp = null;
@@ -1456,8 +1499,11 @@ class _MapViewState extends State<MapView>
     super.didUpdateWidget(oldWidget);
     validateRequestTimeout(widget.requestTimeout);
     if (widget.locationFollowAnimationDuration.isNegative) {
-      throw ArgumentError.value(widget.locationFollowAnimationDuration,
-          'locationFollowAnimationDuration', 'must not be negative');
+      throw ArgumentError.value(
+        widget.locationFollowAnimationDuration,
+        'locationFollowAnimationDuration',
+        'must not be negative',
+      );
     }
     if (widget.locationController != oldWidget.locationController) {
       _bindLocationController(oldWidget.locationController);
@@ -1512,11 +1558,12 @@ class _MapViewState extends State<MapView>
     }
     // Hosts often echo onCameraChanged back into latLng/zoom. Those rebuilds
     // acknowledge our current camera rather than interrupting its motion.
-    final externalCenter = widget.latLng != oldWidget.latLng &&
+    final externalCenter =
+        widget.latLng != oldWidget.latLng &&
         widget.latLng != _tileManager?.centerLatLng;
     final externalFractional =
         widget.fractionalZoom != oldWidget.fractionalZoom &&
-            widget.fractionalZoom != _tileManager?.cameraZoom;
+        widget.fractionalZoom != _tileManager?.cameraZoom;
     final externalZoom =
         widget.zoom != oldWidget.zoom && widget.zoom != _currentZoom;
     if (externalCenter || externalFractional || externalZoom) {
@@ -1538,8 +1585,12 @@ class _MapViewState extends State<MapView>
         (widget.minZoom != oldWidget.minZoom ||
             widget.maxZoom != oldWidget.maxZoom)) {
       final manager = _tileManager!;
-      manager.setCameraZoom(manager.cameraZoom
-          .clamp(widget.minZoom.toDouble(), widget.maxZoom.toDouble()));
+      manager.setCameraZoom(
+        manager.cameraZoom.clamp(
+          widget.minZoom.toDouble(),
+          widget.maxZoom.toDouble(),
+        ),
+      );
       _currentZoom = manager.zoom;
     }
     if (!widget.enableScrollZoom) _scrollPixels = 0;
@@ -1558,8 +1609,12 @@ class _MapViewState extends State<MapView>
     }
     if (externalFractional && widget.fractionalZoom != null) {
       _rebaseGestureOntoCamera();
-      _tileManager?.setCameraZoom(widget.fractionalZoom!
-          .clamp(widget.minZoom.toDouble(), widget.maxZoom.toDouble()));
+      _tileManager?.setCameraZoom(
+        widget.fractionalZoom!.clamp(
+          widget.minZoom.toDouble(),
+          widget.maxZoom.toDouble(),
+        ),
+      );
       _currentZoom = _tileManager?.zoom ?? _currentZoom;
       _settleZoomFallback();
     } else if (externalZoom) {
@@ -1643,27 +1698,28 @@ class _MapViewState extends State<MapView>
   /// through [MapController.memoryAttribution] for workload captures.
   @override
   FosmMemoryAttribution get memoryAttribution => FosmMemoryAttribution(
-        renderedImages: _tileManager?.renderedCacheStats ??
-            const RenderedTileCacheStats.empty(),
-        compressedBytes: _tileManager?.byteCacheBytes ?? 0,
-        compressedEntries: _tileManager?.byteCacheEntries ?? 0,
-        geometryRings: _shapeGeometryCache.ringCount,
-        geometryVertexUnits: _shapeGeometryCache.cachedVertexUnits,
-        // 16 bytes of normalized world coordinates per vertex unit, per
-        // the ShapeGeometryCache budget accounting (index build included).
-        geometryEstimatedBytes: _shapeGeometryCache.cachedVertexUnits * 16,
-        inFlightLoads: _tileManager?.inFlightLoadCount ?? 0,
-        queuedLoads: _tileManager?.queuedLoadCount ?? 0,
-        pendingPresentations: _tileManager?.pendingPresentationCount ?? 0,
-        pendingFetches: _tileManager?.pendingFetchCount ?? 0,
-        parsedTiles: _vectorRuntime?.parsedTileCount,
-        parsedTileEstimatedBytes: _vectorRuntime?.parsedTileEstimatedBytes,
-        rasterTiles: _vectorRuntime?.rasterTileCount,
-        rasterTileBytes: _vectorRuntime?.rasterTileBytes,
-        preparedLabelTiles: _vectorRuntime?.labelOverlayPreparedTiles,
-        preparedLabels: _vectorRuntime?.labelOverlayPreparedLabels,
-        labelJobsOutstanding: _vectorRuntime?.labelJobsOutstanding,
-      );
+    renderedImages:
+        _tileManager?.renderedCacheStats ??
+        const RenderedTileCacheStats.empty(),
+    compressedBytes: _tileManager?.byteCacheBytes ?? 0,
+    compressedEntries: _tileManager?.byteCacheEntries ?? 0,
+    geometryRings: _shapeGeometryCache.ringCount,
+    geometryVertexUnits: _shapeGeometryCache.cachedVertexUnits,
+    // 16 bytes of normalized world coordinates per vertex unit, per
+    // the ShapeGeometryCache budget accounting (index build included).
+    geometryEstimatedBytes: _shapeGeometryCache.cachedVertexUnits * 16,
+    inFlightLoads: _tileManager?.inFlightLoadCount ?? 0,
+    queuedLoads: _tileManager?.queuedLoadCount ?? 0,
+    pendingPresentations: _tileManager?.pendingPresentationCount ?? 0,
+    pendingFetches: _tileManager?.pendingFetchCount ?? 0,
+    parsedTiles: _vectorRuntime?.parsedTileCount,
+    parsedTileEstimatedBytes: _vectorRuntime?.parsedTileEstimatedBytes,
+    rasterTiles: _vectorRuntime?.rasterTileCount,
+    rasterTileBytes: _vectorRuntime?.rasterTileBytes,
+    preparedLabelTiles: _vectorRuntime?.labelOverlayPreparedTiles,
+    preparedLabels: _vectorRuntime?.labelOverlayPreparedLabels,
+    labelJobsOutstanding: _vectorRuntime?.labelJobsOutstanding,
+  );
 
   /// Point-in-time strict-viewport coverage of this map. Exposed through
   /// [MapController.tileCoverage] for workload captures. Cells painted by
@@ -1684,7 +1740,8 @@ class _MapViewState extends State<MapView>
     if (includeVisibleImages && manager != null) {
       if (manager.pendingPresentationCount != 0) {
         throw StateError(
-            'Wait for tile presentations to settle before reloading');
+          'Wait for tile presentations to settle before reloading',
+        );
       }
       // The retained-scale capture pins its tile snapshot
       // (retainSnapshot) — release and invalidate before the workload
@@ -1715,15 +1772,15 @@ class _MapViewState extends State<MapView>
   /// attribution). Exposed through [MapController.cacheAttribution].
   @override
   FosmCacheMissAttribution get cacheAttribution => FosmCacheMissAttribution(
-        renderedMisses:
-            _tileManager?.renderedCacheMisses ??
-                const RenderedTileCacheMisses.zero(),
-        byteCacheEvictions: _tileManager?.byteCacheEvictions ?? 0,
-        byteCacheEntries: _tileManager?.byteCacheEntries ?? 0,
-        byteCacheBytes: _tileManager?.byteCacheBytes ?? 0,
-        parsedEvictions: _vectorRuntime?.parsedEvictions,
-        parsedTiles: _vectorRuntime?.parsedTileCount,
-      );
+    renderedMisses:
+        _tileManager?.renderedCacheMisses ??
+        const RenderedTileCacheMisses.zero(),
+    byteCacheEvictions: _tileManager?.byteCacheEvictions ?? 0,
+    byteCacheEntries: _tileManager?.byteCacheEntries ?? 0,
+    byteCacheBytes: _tileManager?.byteCacheBytes ?? 0,
+    parsedEvictions: _vectorRuntime?.parsedEvictions,
+    parsedTiles: _vectorRuntime?.parsedTileCount,
+  );
 
   /// Lifetime prepared-window A/B counters of the attached map (plan-13
   /// Phase E). Exposed through [MapController.preparedWindowStats].
@@ -1760,15 +1817,18 @@ class _MapViewState extends State<MapView>
       height: size.height,
       centerLatLng: widget.latLng,
       zoom: widget.zoom,
-      cameraZoom: widget.fractionalZoom
-          ?.clamp(widget.minZoom.toDouble(), widget.maxZoom.toDouble()),
+      cameraZoom: widget.fractionalZoom?.clamp(
+        widget.minZoom.toDouble(),
+        widget.maxZoom.toDouble(),
+      ),
       fetcher: runtime?.fetcher ?? widget.tileFetcher,
       transport: _tileTransport,
       decoder: runtime?.decoder,
       workScheduler: _tileWorkScheduler,
       urlBuilder: runtime?.urlBuilder,
-      httpIsolate:
-          _tileTransport != null ? null : (runtime == null ? null : _takeWarmHttp()),
+      httpIsolate: _tileTransport != null
+          ? null
+          : (runtime == null ? null : _takeWarmHttp()),
       resourceKeyBuilder: runtime?.resourceKeyBuilder,
       cacheNamespace: runtime?.namespace ?? '',
       // Vector decodes are expensive (MVT parse + style passes + toImage),
@@ -1780,15 +1840,19 @@ class _MapViewState extends State<MapView>
       // window) shares the background lane; it needs more than raster's 2
       // slots to finish inside an idle pause once tiles take a network
       // round trip. Raster keeps the default.
-      backgroundLoads:
-          MapView.resolvedBackgroundLoads(vectorPayload: runtime != null),
-      visibleLoads:
-          MapView.resolvedVisibleLoads(vectorPayload: runtime != null),
+      backgroundLoads: MapView.resolvedBackgroundLoads(
+        vectorPayload: runtime != null,
+      ),
+      visibleLoads: MapView.resolvedVisibleLoads(
+        vectorPayload: runtime != null,
+      ),
       laneBudget: MapView.resolvedLaneBudget(vectorPayload: runtime != null),
-      cancelStaleLoads:
-          MapView.resolvedCancelStaleLoads(vectorPayload: runtime != null),
-      gesturePrefetch:
-          MapView.resolvedGesturePrefetch(vectorPayload: runtime != null),
+      cancelStaleLoads: MapView.resolvedCancelStaleLoads(
+        vectorPayload: runtime != null,
+      ),
+      gesturePrefetch: MapView.resolvedGesturePrefetch(
+        vectorPayload: runtime != null,
+      ),
       // Plan-13 Phase E: the prepared zoom window ships enabled for the
       // product surface (`fosm.preparedZoomWindow=false` disables) — the
       // manager-level default stays off so direct manager consumers opt
@@ -1834,7 +1898,7 @@ class _MapViewState extends State<MapView>
     manager.onTileServedFromCache = runtime == null
         ? null
         : (z, x, y, bytes) =>
-            runtime.ensureLabelsPrepared(z, x, y, bytes: bytes);
+              runtime.ensureLabelsPrepared(z, x, y, bytes: bytes);
     // Let the vector runtime abort decodes for tiles that leave the
     // render set before they reach render/`toImage`, and dispatch the
     // newest centre tile first from its presentation lane.
@@ -1898,8 +1962,12 @@ class _MapViewState extends State<MapView>
     }
   }
 
-  void _applyContinuousZoom(TileManager manager, double value, Offset focal,
-      {bool notify = true}) {
+  void _applyContinuousZoom(
+    TileManager manager,
+    double value,
+    Offset focal, {
+    bool notify = true,
+  }) {
     if (value == manager.cameraZoom) return;
     _markVectorMotion();
     final oldZoom = manager.zoom;
@@ -1918,23 +1986,31 @@ class _MapViewState extends State<MapView>
     widget.onFractionalZoomChanged?.call(value);
     if (notify) {
       _notifyCamera(manager);
-      MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-              fractionalZoom: manager.cameraZoom)
-          .dispatch(context);
+      MapCameraChangeNotification(
+        manager.centerLatLng,
+        manager.zoom,
+        fractionalZoom: manager.cameraZoom,
+      ).dispatch(context);
       setState(() {});
     }
   }
 
-  void _setContinuousZoom(double value,
-      {Offset? focal, LatLng? centerTarget, required bool animate}) {
+  void _setContinuousZoom(
+    double value, {
+    Offset? focal,
+    LatLng? centerTarget,
+    required bool animate,
+  }) {
     if (!value.isFinite) {
       throw ArgumentError.value(value, 'zoom', 'must be finite');
     }
     final manager = _tileManager;
     if (manager == null) return;
     _rebaseGestureOntoCamera();
-    final target = value.clamp(math.max(0, widget.minZoom).toDouble(),
-        math.min(30, widget.maxZoom).toDouble());
+    final target = value.clamp(
+      math.max(0, widget.minZoom).toDouble(),
+      math.min(30, widget.maxZoom).toDouble(),
+    );
     _stopPanAnimation();
     _stopFractionalAnimation();
     _animController.stop();
@@ -1947,14 +2023,20 @@ class _MapViewState extends State<MapView>
     if (!animate ||
         widget.zoomAnimationDuration == Duration.zero ||
         (target == manager.cameraZoom && centerTarget == null)) {
-      _applyContinuousZoom(manager, target, origin,
-          notify: centerTarget == null);
+      _applyContinuousZoom(
+        manager,
+        target,
+        origin,
+        notify: centerTarget == null,
+      );
       if (centerTarget != null) {
         manager.setCenterTile(latLng: centerTarget);
         _notifyCamera(manager);
-        MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-                fractionalZoom: manager.cameraZoom)
-            .dispatch(context);
+        MapCameraChangeNotification(
+          manager.centerLatLng,
+          manager.zoom,
+          fractionalZoom: manager.cameraZoom,
+        ).dispatch(context);
         setState(() {});
       }
       _settleZoomFallback();
@@ -1962,31 +2044,44 @@ class _MapViewState extends State<MapView>
       return;
     }
     final start = manager.cameraZoom;
-    final centerStart = Offset(lon2TileX(manager.centerLatLng.longitude, 0),
-        lat2TileY(manager.centerLatLng.latitude, 0));
+    final centerStart = Offset(
+      lon2TileX(manager.centerLatLng.longitude, 0),
+      lat2TileY(manager.centerLatLng.latitude, 0),
+    );
     final centerEnd = centerTarget == null
         ? null
-        : Offset(lon2TileX(centerTarget.longitude, 0),
-            lat2TileY(centerTarget.latitude, 0));
+        : Offset(
+            lon2TileX(centerTarget.longitude, 0),
+            lat2TileY(centerTarget.latitude, 0),
+          );
     final controller = AnimationController(
-        vsync: this, duration: widget.zoomAnimationDuration);
+      vsync: this,
+      duration: widget.zoomAnimationDuration,
+    );
     _fractionalController = controller;
     _fractionalTarget = target;
     controller.addListener(() {
       if (!mounted) return;
-      final value = start +
+      final value =
+          start +
           (target - start) * Curves.easeInOut.transform(controller.value);
-      _applyContinuousZoom(manager, value, origin,
-          notify: centerTarget == null);
+      _applyContinuousZoom(
+        manager,
+        value,
+        origin,
+        notify: centerTarget == null,
+      );
       if (centerEnd != null) {
         final t = Curves.easeInOut.transform(controller.value);
         final center = Offset.lerp(centerStart, centerEnd, t)!;
         final factor = math.pow(2, manager.zoom).toDouble();
         manager.setCenterFromTileCoords(center.dx * factor, center.dy * factor);
         _notifyCamera(manager);
-        MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-                fractionalZoom: manager.cameraZoom)
-            .dispatch(context);
+        MapCameraChangeNotification(
+          manager.centerLatLng,
+          manager.zoom,
+          fractionalZoom: manager.cameraZoom,
+        ).dispatch(context);
         setState(() {});
       }
     });
@@ -1994,7 +2089,9 @@ class _MapViewState extends State<MapView>
   }
 
   Future<void> _completeContinuousZoom(
-      AnimationController controller, TickerFuture motion) async {
+    AnimationController controller,
+    TickerFuture motion,
+  ) async {
     try {
       await motion.orCancel;
     } on TickerCanceled {
@@ -2017,15 +2114,20 @@ class _MapViewState extends State<MapView>
 
   void _zoomBy(int delta, {Offset? focalLocal, bool? animate}) {
     if (_usesFractionalZoom) {
-      _setContinuousZoom(fractionalZoom + delta,
-          focal: focalLocal, animate: animate ?? widget.animateZoom);
+      _setContinuousZoom(
+        fractionalZoom + delta,
+        focal: focalLocal,
+        animate: animate ?? widget.animateZoom,
+      );
       return;
     }
     final manager = _tileManager;
     if (manager == null) return;
     _stopPanAnimation();
-    final newZoom =
-        (manager.zoom + delta).clamp(widget.minZoom, widget.maxZoom);
+    final newZoom = (manager.zoom + delta).clamp(
+      widget.minZoom,
+      widget.maxZoom,
+    );
     if (newZoom == manager.zoom) {
       _scheduleLocationFollow(force: true);
       return;
@@ -2041,8 +2143,10 @@ class _MapViewState extends State<MapView>
 
   void _setZoom(int zoom, {bool? animate}) {
     if (_usesFractionalZoom) {
-      _setContinuousZoom(zoom.toDouble(),
-          animate: animate ?? widget.animateZoom);
+      _setContinuousZoom(
+        zoom.toDouble(),
+        animate: animate ?? widget.animateZoom,
+      );
       return;
     }
     final manager = _tileManager;
@@ -2063,7 +2167,10 @@ class _MapViewState extends State<MapView>
   }
 
   void _applyZoomInstantly(
-      TileManager manager, int newZoom, Offset? focalLocal) {
+    TileManager manager,
+    int newZoom,
+    Offset? focalLocal,
+  ) {
     _rebaseGestureOntoCamera();
     _animController.stop();
     _animWaitTimer?.cancel();
@@ -2083,19 +2190,23 @@ class _MapViewState extends State<MapView>
     widget.onZoomChanged?.call(newZoom);
     MapZoomChangeNotification(newZoom).dispatch(context);
     _notifyCamera(manager);
-    MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-            fractionalZoom: manager.cameraZoom)
-        .dispatch(context);
+    MapCameraChangeNotification(
+      manager.centerLatLng,
+      manager.zoom,
+      fractionalZoom: manager.cameraZoom,
+    ).dispatch(context);
     setState(() {});
     _settleZoomFallback();
     _scheduleLocationFollow(force: true);
   }
 
-  void _moveTo(LatLng latLng,
-      {bool? animate,
-      Duration? duration,
-      Curve curve = Curves.easeInOut,
-      bool preserveLocationFollow = false}) {
+  void _moveTo(
+    LatLng latLng, {
+    bool? animate,
+    Duration? duration,
+    Curve curve = Curves.easeInOut,
+    bool preserveLocationFollow = false,
+  }) {
     if (!preserveLocationFollow) _pauseLocationFollowing();
     final manager = _tileManager;
     if (manager == null) return;
@@ -2117,9 +2228,11 @@ class _MapViewState extends State<MapView>
       manager.setCenterTile(latLng: target);
       manager.calculate();
       _notifyCamera(manager);
-      MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-              fractionalZoom: manager.cameraZoom)
-          .dispatch(context);
+      MapCameraChangeNotification(
+        manager.centerLatLng,
+        manager.zoom,
+        fractionalZoom: manager.cameraZoom,
+      ).dispatch(context);
       if (mounted) setState(() {});
       // Settle after the move: reconciling before it would cover the old
       // window only, leaving newly revealed regions without a timeout.
@@ -2154,8 +2267,11 @@ class _MapViewState extends State<MapView>
     _completePanAnimation(controller, manager, controller.forward());
   }
 
-  Future<void> _completePanAnimation(AnimationController controller,
-      TileManager manager, TickerFuture motion) async {
+  Future<void> _completePanAnimation(
+    AnimationController controller,
+    TileManager manager,
+    TickerFuture motion,
+  ) async {
     try {
       await motion.orCancel;
     } on TickerCanceled {
@@ -2169,9 +2285,11 @@ class _MapViewState extends State<MapView>
     // timeout-bounded once the motion is over.
     manager.calculate();
     _settleZoomFallback();
-    MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-            fractionalZoom: manager.cameraZoom)
-        .dispatch(context);
+    MapCameraChangeNotification(
+      manager.centerLatLng,
+      manager.zoom,
+      fractionalZoom: manager.cameraZoom,
+    ).dispatch(context);
   }
 
   void _stopPanAnimation() {
@@ -2206,21 +2324,28 @@ class _MapViewState extends State<MapView>
         _stopPanAnimation();
         manager.calculate();
         _settleZoomFallback();
-        MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-                fractionalZoom: manager.cameraZoom)
-            .dispatch(context);
+        MapCameraChangeNotification(
+          manager.centerLatLng,
+          manager.zoom,
+          fractionalZoom: manager.cameraZoom,
+        ).dispatch(context);
         return;
       }
       _notifyCamera(manager);
       setState(() {});
     });
     _completePanAnimation(
-        controller,
-        manager,
-        controller.animateWith(
-          FrictionSimulation(0.135, 0, speed.clamp(0, 8000),
-              tolerance: const Tolerance(velocity: 10, distance: 0.5)),
-        ));
+      controller,
+      manager,
+      controller.animateWith(
+        FrictionSimulation(
+          0.135,
+          0,
+          speed.clamp(0, 8000),
+          tolerance: const Tolerance(velocity: 10, distance: 0.5),
+        ),
+      ),
+    );
   }
 
   void _onPointerDown(PointerDownEvent event) {
@@ -2268,8 +2393,11 @@ class _MapViewState extends State<MapView>
         // Accumulate against the active target so quick wheel events do not
         // lose distance while the preceding transition is still animating.
         final target = _fractionalTarget ?? manager.cameraZoom;
-        _setContinuousZoom(target - dy / 100,
-            focal: event.localPosition, animate: widget.animateZoom);
+        _setContinuousZoom(
+          target - dy / 100,
+          focal: event.localPosition,
+          animate: widget.animateZoom,
+        );
         return;
       }
       if (_lastScrollTime == null ||
@@ -2324,26 +2452,32 @@ class _MapViewState extends State<MapView>
       targetZoom = widget.maxZoom;
     } else {
       final scale = scales.reduce(math.min);
-      continuousTarget = (math.log(scale) / math.ln2)
-          .clamp(widget.minZoom.toDouble(), widget.maxZoom.toDouble());
+      continuousTarget = (math.log(scale) / math.ln2).clamp(
+        widget.minZoom.toDouble(),
+        widget.maxZoom.toDouble(),
+      );
       targetZoom = math.max(0, math.log(scale) / math.ln2).floor();
       targetZoom = targetZoom.clamp(widget.minZoom, widget.maxZoom);
     }
 
     // Projected bounds center, shifted for asymmetric padding.
-    final projectedCenterX = (lon2TileX(bounds.west, targetZoom) +
+    final projectedCenterX =
+        (lon2TileX(bounds.west, targetZoom) +
             lon2TileX(bounds.east, targetZoom)) /
         2;
-    final projectedCenterY = (lat2TileY(bounds.north, targetZoom) +
+    final projectedCenterY =
+        (lat2TileY(bounds.north, targetZoom) +
             lat2TileY(bounds.south, targetZoom)) /
         2;
     final fitZoom = _usesFractionalZoom
         ? (continuousTarget ?? widget.maxZoom.toDouble())
         : targetZoom.toDouble();
     final fitScale = math.pow(2, fitZoom - targetZoom).toDouble();
-    final centerTileX = projectedCenterX -
+    final centerTileX =
+        projectedCenterX -
         (padding.left - padding.right) / (2 * tileWidth * fitScale);
-    final centerTileY = projectedCenterY -
+    final centerTileY =
+        projectedCenterY -
         (padding.top - padding.bottom) / (2 * tileHeight * fitScale);
     final targetCenter = LatLng(
       latitude: tileY2Lat(centerTileY, targetZoom),
@@ -2354,8 +2488,11 @@ class _MapViewState extends State<MapView>
     // animated two-phase path, so the pan tween below runs at the target
     // zoom. Then pan to the (padding-shifted) center.
     if (_usesFractionalZoom) {
-      _setContinuousZoom(fitZoom,
-          centerTarget: targetCenter, animate: animateFit);
+      _setContinuousZoom(
+        fitZoom,
+        centerTarget: targetCenter,
+        animate: animateFit,
+      );
       return;
     } else if (targetZoom != manager.zoom) {
       if (animateFit) {
@@ -2384,7 +2521,10 @@ class _MapViewState extends State<MapView>
   //   - crossfade: heavy blur (sigma 5)
 
   void _startZoomAnimation(
-      TileManager manager, int targetZoom, Offset? focalLocal) {
+    TileManager manager,
+    int targetZoom,
+    Offset? focalLocal,
+  ) {
     MapView.debugZoomTransitionCount++;
     _pinchTransitionActive = false;
     _rebaseGestureOntoCamera();
@@ -2410,9 +2550,11 @@ class _MapViewState extends State<MapView>
     widget.onZoomChanged?.call(targetZoom);
     MapZoomChangeNotification(targetZoom).dispatch(context);
     _notifyCamera(manager);
-    MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-            fractionalZoom: manager.cameraZoom)
-        .dispatch(context);
+    MapCameraChangeNotification(
+      manager.centerLatLng,
+      manager.zoom,
+      fractionalZoom: manager.cameraZoom,
+    ).dispatch(context);
 
     // Re-anchor the snapshot to the POST-step camera so pans from here
     // on shift the overlay by exactly their screen-pixel delta while it
@@ -2465,13 +2607,16 @@ class _MapViewState extends State<MapView>
     widget.onZoomChanged?.call(targetZoom);
     MapZoomChangeNotification(targetZoom).dispatch(context);
     _notifyCamera(manager);
-    MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-            fractionalZoom: manager.cameraZoom)
-        .dispatch(context);
+    MapCameraChangeNotification(
+      manager.centerLatLng,
+      manager.zoom,
+      fractionalZoom: manager.cameraZoom,
+    ).dispatch(context);
 
     _animWaitingTiles = true;
-    _visualScale =
-        math.pow(2, manager.zoom - _animOldSnapshot!.zoom).toDouble();
+    _visualScale = math
+        .pow(2, manager.zoom - _animOldSnapshot!.zoom)
+        .toDouble();
     setState(() {});
   }
 
@@ -2494,15 +2639,19 @@ class _MapViewState extends State<MapView>
     _animWaitTimer = null;
 
     final settleScale = _visualScale;
-    final targetScale =
-        math.pow(2, _tileManager!.zoom - _animOldSnapshot!.zoom).toDouble();
-    _scaleAnimation = Tween<double>(
-      begin: _pinchTransitionActive ? settleScale : 1.0,
-      end: _pinchTransitionActive ? settleScale : targetScale,
-    ).animate(CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeInOut,
-    ));
+    final targetScale = math
+        .pow(2, _tileManager!.zoom - _animOldSnapshot!.zoom)
+        .toDouble();
+    _scaleAnimation =
+        Tween<double>(
+          begin: _pinchTransitionActive ? settleScale : 1.0,
+          end: _pinchTransitionActive ? settleScale : targetScale,
+        ).animate(
+          CurvedAnimation(
+            parent: _animController,
+            curve: Curves.easeInOut,
+          ),
+        );
 
     if (!_pinchTransitionActive) _visualScale = 1.0;
     _animController.forward(from: 0.0);
@@ -2517,8 +2666,9 @@ class _MapViewState extends State<MapView>
   /// and the old-grid overlay — while retaining identical imagery, opacity
   /// and transforms, so paired captures can attribute blur/saveLayer raster
   /// cost. Diagnostic only; never a product default.
-  static const _blurDiagnosticOff =
-      bool.fromEnvironment('fosm.blurDiagnosticOff');
+  static const _blurDiagnosticOff = bool.fromEnvironment(
+    'fosm.blurDiagnosticOff',
+  );
 
   void _onAnimTick() {
     if (!mounted) return;
@@ -2751,17 +2901,22 @@ class _MapViewState extends State<MapView>
     if (_usesFractionalZoom) {
       final delta = focalLocal - (_lastFractionalFocal ?? focalLocal);
       manager.setCenterFromTileCoords(
-          manager.centerTileLng - delta.dx / manager.renderedTileWidth,
-          manager.centerTileLat - delta.dy / manager.renderedTileHeight);
+        manager.centerTileLng - delta.dx / manager.renderedTileWidth,
+        manager.centerTileLat - delta.dy / manager.renderedTileHeight,
+      );
       _lastFractionalFocal = focalLocal;
       final target =
-          (_scaleStartCameraZoom! + math.log(details.scale) / math.ln2)
-              .clamp(widget.minZoom.toDouble(), widget.maxZoom.toDouble());
+          (_scaleStartCameraZoom! + math.log(details.scale) / math.ln2).clamp(
+            widget.minZoom.toDouble(),
+            widget.maxZoom.toDouble(),
+          );
       _applyContinuousZoom(manager, target, focalLocal, notify: false);
       _notifyCamera(manager);
-      MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-              fractionalZoom: manager.cameraZoom)
-          .dispatch(context);
+      MapCameraChangeNotification(
+        manager.centerLatLng,
+        manager.zoom,
+        fractionalZoom: manager.cameraZoom,
+      ).dispatch(context);
       setState(() {});
       return;
     }
@@ -2850,9 +3005,11 @@ class _MapViewState extends State<MapView>
       _applyScaleUpdate(manager, pending);
     }
     if (manager != null) {
-      MapCameraChangeNotification(manager.centerLatLng, manager.zoom,
-              fractionalZoom: manager.cameraZoom)
-          .dispatch(context);
+      MapCameraChangeNotification(
+        manager.centerLatLng,
+        manager.zoom,
+        fractionalZoom: manager.cameraZoom,
+      ).dispatch(context);
     }
     _scaleStartTileLng = null;
     _scaleStartTileLat = null;
@@ -2863,7 +3020,8 @@ class _MapViewState extends State<MapView>
     _lastAppliedGestureFocal = null;
     _lastAppliedGestureScale = null;
     _gestureNeedsRebase = false;
-    final wasPanning = _interacting &&
+    final wasPanning =
+        _interacting &&
         !_gestureHadMultiplePointers &&
         !_gestureCancelled &&
         details.pointerCount == 0;
@@ -2918,12 +3076,16 @@ class _MapViewState extends State<MapView>
     final manager = _tileManager;
     if (manager == null) return;
     if (!longPress) _closeOverlayOnMapTap();
-    final route = hitTestPolylines(widget.polylines, manager, position,
-        longPress: longPress,
-        enableAll: longPress
-            ? widget.onPolylineLongPress != null
-            : widget.onPolylineTap != null,
-        cache: _shapeGeometryCache);
+    final route = hitTestPolylines(
+      widget.polylines,
+      manager,
+      position,
+      longPress: longPress,
+      enableAll: longPress
+          ? widget.onPolylineLongPress != null
+          : widget.onPolylineTap != null,
+      cache: _shapeGeometryCache,
+    );
     if (route != null) {
       if (longPress) {
         route.polyline.onLongPress?.call(route);
@@ -2936,12 +3098,16 @@ class _MapViewState extends State<MapView>
       }
       return;
     }
-    final area = hitTestPolygons(widget.polygons, manager, position,
-        longPress: longPress,
-        enableAll: longPress
-            ? widget.onPolygonLongPress != null
-            : widget.onPolygonTap != null,
-        cache: _shapeGeometryCache);
+    final area = hitTestPolygons(
+      widget.polygons,
+      manager,
+      position,
+      longPress: longPress,
+      enableAll: longPress
+          ? widget.onPolygonLongPress != null
+          : widget.onPolygonTap != null,
+      cache: _shapeGeometryCache,
+    );
     if (area != null) {
       if (longPress) {
         area.polygon.onLongPress?.call(area);
@@ -2969,8 +3135,10 @@ class _MapViewState extends State<MapView>
   /// Shown while a vector style loads (style JSON + TileJSON fetch) or if
   /// it failed — no tile grid can be built until sources resolve.
   Widget _buildStylePlaceholder() {
-    final state =
-        MapLoadState(stage: MapLoadingStage.style, styleError: _vectorError);
+    final state = MapLoadState(
+      stage: MapLoadingStage.style,
+      styleError: _vectorError,
+    );
     if (_vectorError != null) {
       if (widget.errorBuilder != null) {
         return widget.errorBuilder!(context, state, _loadVectorStyle);
@@ -3005,30 +3173,33 @@ class _MapViewState extends State<MapView>
   }
 
   Widget _retryButton(VoidCallback retry) => Material(
-        type: MaterialType.transparency,
-        child: TextButton(onPressed: retry, child: const Text('Retry')),
-      );
+    type: MaterialType.transparency,
+    child: TextButton(onPressed: retry, child: const Text('Retry')),
+  );
 
   Widget _tileErrorOverlay(MapLoadState state, VoidCallback retry) => Align(
-        alignment: Alignment.topLeft,
+    alignment: Alignment.topLeft,
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Material(
+        color: Theme.of(context).colorScheme.surface,
+        elevation: 2,
+        borderRadius: BorderRadius.circular(8),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Material(
-            color: Theme.of(context).colorScheme.surface,
-            elevation: 2,
-            borderRadius: BorderRadius.circular(8),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.cloud_off, size: 20),
-                const SizedBox(width: 8),
-                const Flexible(child: Text('Some map tiles could not load')),
-                _retryButton(retry),
-              ]),
-            ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, size: 20),
+              const SizedBox(width: 8),
+              const Flexible(child: Text('Some map tiles could not load')),
+              _retryButton(retry),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 
   /// Builds the tile-grid child of the map Stack.
   ///
@@ -3279,8 +3450,9 @@ class _MapViewState extends State<MapView>
         // Phase-12 attribution: per-invocation builder cost (widget
         // construction + grid/fallback reconciliation) as a duration span
         // (spans arm only).
-        final viewBuildStart =
-            VectorSpanLog.enabled ? VectorSpanLog.nowUs() : 0;
+        final viewBuildStart = VectorSpanLog.enabled
+            ? VectorSpanLog.nowUs()
+            : 0;
         final size = Size(constraints.maxWidth, constraints.maxHeight);
         final manager = _ensureManager(size);
 
@@ -3325,10 +3497,12 @@ class _MapViewState extends State<MapView>
         final isAnimatingZoom = _isAnimating && _animOldSnapshot != null;
 
         // Compute scale alignment from focal point.
-        final alignmentX =
-            size.width > 0 ? 2 * _visualScaleFocal.dx / size.width - 1 : 0.0;
-        final alignmentY =
-            size.height > 0 ? 2 * _visualScaleFocal.dy / size.height - 1 : 0.0;
+        final alignmentX = size.width > 0
+            ? 2 * _visualScaleFocal.dx / size.width - 1
+            : 0.0;
+        final alignmentY = size.height > 0
+            ? 2 * _visualScaleFocal.dy / size.height - 1
+            : 0.0;
         final scaleAlignment = Alignment(
           alignmentX.clamp(-1.0, 1.0),
           alignmentY.clamp(-1.0, 1.0),
@@ -3422,10 +3596,12 @@ class _MapViewState extends State<MapView>
 
                 if (widget.polygons.isNotEmpty)
                   Positioned.fill(
-                      child: PolygonLayer(
-                          polygons: widget.polygons,
-                          manager: manager,
-                          cache: _shapeGeometryCache)),
+                    child: PolygonLayer(
+                      polygons: widget.polygons,
+                      manager: manager,
+                      cache: _shapeGeometryCache,
+                    ),
+                  ),
 
                 // ── Polylines (above tiles, below markers and labels) ──
                 if (widget.polylines.isNotEmpty) ...[
@@ -3500,21 +3676,29 @@ class _MapViewState extends State<MapView>
                 if (widget.showUserLocation &&
                     widget.locationController?.location != null)
                   Positioned.fill(
-                      child: UserLocationLayer(
-                          location: widget.locationController!.location!,
-                          manager: manager,
-                          stale: widget.locationController!.error != null)),
+                    child: UserLocationLayer(
+                      location: widget.locationController!.location!,
+                      manager: manager,
+                      stale: widget.locationController!.error != null,
+                    ),
+                  ),
 
                 if (loadState.isLoading && widget.loadingBuilder != null)
                   Positioned.fill(
-                      child: IgnorePointer(
-                          child: widget.loadingBuilder!(context, loadState))),
+                    child: IgnorePointer(
+                      child: widget.loadingBuilder!(context, loadState),
+                    ),
+                  ),
                 if (loadState.hasError)
                   Positioned.fill(
-                      child: widget.errorBuilder?.call(
-                              context, loadState, manager.retryVisibleTiles) ??
-                          _tileErrorOverlay(
-                              loadState, manager.retryVisibleTiles)),
+                    child:
+                        widget.errorBuilder?.call(
+                          context,
+                          loadState,
+                          manager.retryVisibleTiles,
+                        ) ??
+                        _tileErrorOverlay(loadState, manager.retryVisibleTiles),
+                  ),
 
                 // ── Zoom controls (not affected by scale) ────────────
                 if (widget.showZoomControls) ...[
@@ -3535,9 +3719,11 @@ class _MapViewState extends State<MapView>
                 if (widget.showLocationControl &&
                     widget.locationController != null)
                   Positioned.fill(
-                      child: MapLocationControl(
-                          controller: widget.locationController!,
-                          alignment: widget.locationControlAlignment)),
+                    child: MapLocationControl(
+                      controller: widget.locationController!,
+                      alignment: widget.locationControlAlignment,
+                    ),
+                  ),
 
                 if (widget.showScaleBar)
                   Positioned.fill(
@@ -3582,8 +3768,12 @@ class _MapViewState extends State<MapView>
           ),
         );
         if (VectorSpanLog.enabled) {
-          VectorSpanLog.record('view.build', null, viewBuildStart,
-              VectorSpanLog.nowUs() - viewBuildStart);
+          VectorSpanLog.record(
+            'view.build',
+            null,
+            viewBuildStart,
+            VectorSpanLog.nowUs() - viewBuildStart,
+          );
         }
         return tree;
       },

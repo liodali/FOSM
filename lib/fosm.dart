@@ -35,6 +35,7 @@ export 'package:fosm/src/isolate/tile_transport.dart'
     show TileHttpTransport, transportTimeout, ignoreTransportErrors;
 export 'package:fosm/src/vector/style/style_loader.dart'
     show VectorMapStyle, openFreeMapLiberty;
-export 'package:fosm/src/vector/render/vector_trace.dart' show VectorSpanLog, VectorSpan;
+export 'package:fosm/src/vector/render/vector_trace.dart'
+    show VectorSpanLog, VectorSpan;
 export 'package:fosm/src/vector/render/vector_dash_diagnostics.dart'
     show VectorDashDiagnostics;

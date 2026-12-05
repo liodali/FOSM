@@ -86,29 +86,43 @@ class PolylinePainter extends CustomPainter {
         continue;
       }
 
-      final projected =
-          GeometryTrace.sync('project', () => _project(polyline, camera));
+      final projected = GeometryTrace.sync(
+        'project',
+        () => _project(polyline, camera),
+      );
       final xs = projected.$1;
       final ys = projected.$2;
       switch (polyline.pattern) {
         case SolidMapPolylinePattern _:
           final path = GeometryTrace.sync(
-              'path', () => _solidPath(polyline, xs, ys, size));
+            'path',
+            () => _solidPath(polyline, xs, ys, size),
+          );
           GeometryTrace.sync(
-              'paint', () => _drawStroke(canvas, polyline, path));
+            'paint',
+            () => _drawStroke(canvas, polyline, path),
+          );
         case DashedMapPolylinePattern pattern:
           final path = GeometryTrace.sync(
-              'path', () => _dashedPath(polyline, xs, ys, pattern, size));
+            'path',
+            () => _dashedPath(polyline, xs, ys, pattern, size),
+          );
           if (path != null) {
             GeometryTrace.sync(
-                'paint', () => _drawStroke(canvas, polyline, path));
+              'paint',
+              () => _drawStroke(canvas, polyline, path),
+            );
           }
         case DottedMapPolylinePattern pattern:
           final centers = GeometryTrace.sync(
-              'path', () => _dottedCenters(polyline, xs, ys, pattern, size));
+            'path',
+            () => _dottedCenters(polyline, xs, ys, pattern, size),
+          );
           if (centers != null) {
             GeometryTrace.sync(
-                'paint', () => _drawDots(canvas, polyline, centers));
+              'paint',
+              () => _drawDots(canvas, polyline, centers),
+            );
           }
       }
     }
@@ -118,7 +132,9 @@ class PolylinePainter extends CustomPainter {
 
   /// Projects every vertex to screen X/Y arrays.
   (Float64List, Float64List) _project(
-      MapPolyline polyline, ShapeCamera? camera) {
+    MapPolyline polyline,
+    ShapeCamera? camera,
+  ) {
     final points = polyline.points;
     final count = points.length;
     final xs = Float64List(count);
@@ -150,9 +166,14 @@ class PolylinePainter extends CustomPainter {
   /// rasterizer can shift anti-aliased coverage by sub-pixel amounts for
   /// split paths; no geometry appears or disappears — regression-tested.)
   Path _solidPath(
-      MapPolyline polyline, Float64List xs, Float64List ys, Size size) {
+    MapPolyline polyline,
+    Float64List xs,
+    Float64List ys,
+    Size size,
+  ) {
     final path = Path();
-    final canCull = size.width.isFinite &&
+    final canCull =
+        size.width.isFinite &&
         size.height.isFinite &&
         size.width > 0 &&
         size.height > 0;
@@ -168,7 +189,8 @@ class PolylinePainter extends CustomPainter {
         final y0 = ys[i - 1];
         final x1 = xs[i];
         final y1 = ys[i];
-        final outside = (x0 < left && x1 < left) ||
+        final outside =
+            (x0 < left && x1 < left) ||
             (x0 > right && x1 > right) ||
             (y0 < top && y1 < top) ||
             (y0 > bottom && y1 > bottom);
@@ -203,8 +225,13 @@ class PolylinePainter extends CustomPainter {
     return path;
   }
 
-  Path? _dashedPath(MapPolyline polyline, Float64List xs, Float64List ys,
-      DashedMapPolylinePattern pattern, Size size) {
+  Path? _dashedPath(
+    MapPolyline polyline,
+    Float64List xs,
+    Float64List ys,
+    DashedMapPolylinePattern pattern,
+    Size size,
+  ) {
     final cycle = pattern.dashLength + pattern.gapLength;
     if (!pattern.dashLength.isFinite ||
         pattern.dashLength <= 0 ||
@@ -235,8 +262,8 @@ class PolylinePainter extends CustomPainter {
     final dashPath = Path();
     var lastDashIndex = -1;
     for (final range in ranges) {
-      var dashIndex =
-          ((range.start - offset - pattern.dashLength) / cycle).ceil();
+      var dashIndex = ((range.start - offset - pattern.dashLength) / cycle)
+          .ceil();
       if (dashIndex < 0) dashIndex = 0;
 
       while (true) {
@@ -258,8 +285,13 @@ class PolylinePainter extends CustomPainter {
     return dashPath;
   }
 
-  List<Offset>? _dottedCenters(MapPolyline polyline, Float64List xs,
-      Float64List ys, DottedMapPolylinePattern pattern, Size size) {
+  List<Offset>? _dottedCenters(
+    MapPolyline polyline,
+    Float64List xs,
+    Float64List ys,
+    DottedMapPolylinePattern pattern,
+    Size size,
+  ) {
     final spacing = pattern.spacing;
     if (!spacing.isFinite ||
         spacing < _minSpacing ||
@@ -267,7 +299,8 @@ class PolylinePainter extends CustomPainter {
       return null;
     }
 
-    final borderExtension = polyline.borderColor != null &&
+    final borderExtension =
+        polyline.borderColor != null &&
             polyline.borderWidth.isFinite &&
             polyline.borderWidth > 0
         ? polyline.borderWidth
@@ -326,7 +359,8 @@ class PolylinePainter extends CustomPainter {
   }
 
   void _drawDots(Canvas canvas, MapPolyline polyline, List<Offset> centers) {
-    final borderExtension = polyline.borderColor != null &&
+    final borderExtension =
+        polyline.borderColor != null &&
             polyline.borderWidth.isFinite &&
             polyline.borderWidth > 0
         ? polyline.borderWidth
@@ -404,7 +438,12 @@ class PolylinePainter extends CustomPainter {
   }
 
   (double, double)? _clipSegment(
-      double startX, double startY, double endX, double endY, Rect rect) {
+    double startX,
+    double startY,
+    double endX,
+    double endY,
+    Rect rect,
+  ) {
     final dx = endX - startX;
     final dy = endY - startY;
     var lower = 0.0;
@@ -433,7 +472,8 @@ class PolylinePainter extends CustomPainter {
   }
 
   double _strokeCullInflation(MapPolyline polyline) {
-    final borderExtension = polyline.borderColor != null &&
+    final borderExtension =
+        polyline.borderColor != null &&
             polyline.borderWidth.isFinite &&
             polyline.borderWidth > 0
         ? polyline.borderWidth

@@ -35,56 +35,66 @@ class MapScaleBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: SafeArea(
-          child: Padding(
-            padding: padding,
-            child: LayoutBuilder(builder: (context, constraints) {
-              final width = math.min(maxWidth, constraints.maxWidth - 12);
-              final height =
-                  MediaQuery.textScalerOf(context).scale(12) * 1.2 + 22;
-              if (width < 24 || constraints.maxHeight < height) {
-                return const SizedBox.shrink();
-              }
-              final scale = calculateScaleBar(
-                  latitude: latitude, zoom: zoom, maxWidth: width, unit: unit);
-              if (scale == null) return const SizedBox.shrink();
-              return Align(
-                alignment: alignment,
-                child: Semantics(
-                  label: scale.semanticLabel,
-                  child: ExcludeSemantics(
-                    child: Container(
-                      width: width + 12,
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.92),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(scale.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  height: 1.2,
-                                  color: Colors.black87,
-                                  fontWeight: FontWeight.w500)),
-                          const SizedBox(height: 4),
-                          CustomPaint(
-                              size: Size(scale.width, 6),
-                              painter: const _RulerPainter()),
-                        ],
-                      ),
+    child: SafeArea(
+      child: Padding(
+        padding: padding,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = math.min(maxWidth, constraints.maxWidth - 12);
+            final height =
+                MediaQuery.textScalerOf(context).scale(12) * 1.2 + 22;
+            if (width < 24 || constraints.maxHeight < height) {
+              return const SizedBox.shrink();
+            }
+            final scale = calculateScaleBar(
+              latitude: latitude,
+              zoom: zoom,
+              maxWidth: width,
+              unit: unit,
+            );
+            if (scale == null) return const SizedBox.shrink();
+            return Align(
+              alignment: alignment,
+              child: Semantics(
+                label: scale.semanticLabel,
+                child: ExcludeSemantics(
+                  child: Container(
+                    width: width + 12,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          scale.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            height: 1.2,
+                            color: Colors.black87,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        CustomPaint(
+                          size: Size(scale.width, 6),
+                          painter: const _RulerPainter(),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-              );
-            }),
-          ),
+              ),
+            );
+          },
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _RulerPainter extends CustomPainter {
@@ -98,11 +108,12 @@ class _RulerPainter extends CustomPainter {
       ..lineTo(size.width, 5)
       ..lineTo(size.width, 0);
     canvas.drawPath(
-        path,
-        Paint()
-          ..color = Colors.black87
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.5);
+      path,
+      Paint()
+        ..color = Colors.black87
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
   }
 
   @override
